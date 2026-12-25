@@ -1,4 +1,5 @@
 { // Screens. All rules live in rules.js.
+// KEY keeps its first name so games saved before the rename still load.
 const R=Rules,M=R.MAP,$=q=>document.getElementById(q),KEY='relieved-of-command',VER='0.1';
 const VIEW={Pusan:[205,640,250,215],South:[118,470,360,415],'38th':[60,380,420,330],North:[20,5,520,460],All:[20,5,520,885]};
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -74,7 +75,7 @@ const HELP=`<h2>How to play</h2><p>Hold Pusan. If it falls, you lose. Six turns,
 <h3>How to defend</h3><ul><li><b>Hold</b> on good ground. Weak to flanks and encirclement.</li><li><b>Delay</b> to save lives when outnumbered.</li><li><b>Fall back</b> when you can't win. You lose the area but keep the division.</li><li><b>Counterattack</b> when you expect a head-on attack.</li></ul>
 <h3>Reading the map</h3><p>Numbers are strength, dots are divisions. A ~ means an estimate that can be off by about 30%. A white outline means someone there can still take orders. The percentage on an attack is your chance to take the area, not knowing what the enemy has chosen.</p>
 <h3>Questions</h3><p><b>Why did my division shrink?</b> If it can't trace a path through your land to a port you hold, it fights at half strength and withers.</p><p><b>Why is the enemy slowing down?</b> Their supply comes from Pyongyang and Wonsan. The further south they go, the weaker they fight.</p><p><b>Where are Inchon, air power, Washington and China?</b> They come in the next versions.</p>`;
-function menu(){modal(`<h2>Relieved of Command</h2><p>Version ${VER}: Invasion to Pusan. Your game saves by itself on this device.</p><div class="row"><button data-m="help">How to play</button><button data-m="save">Move a save</button></div>${pickNew()}<p class="sub">Starting a new game replaces this one. Unit strengths are game ratings, not history.</p><div class="row"><button class="go" data-m="close">Back to the war</button></div>`)}
+function menu(){modal(`<h2>Across the 38th</h2><p>Version ${VER}: Invasion to Pusan. Your game saves by itself on this device.</p><div class="row"><button data-m="help">How to play</button><button data-m="save">Move a save</button></div>${pickNew()}<p class="sub">Starting a new game replaces this one. Unit strengths are game ratings, not history.</p><div class="row"><button class="go" data-m="close">Back to the war</button></div>`)}
 function start(d){s=R.newGame((Date.now()^(Math.random()*1e9))|0,d);clear();view='South';save();draw();brief(true)}
 
 $('map').addEventListener('click',e=>{const p=e.target.closest('[data-a]');if(p)tap(p.dataset.a);else if(sel){clear();draw()}});
