@@ -1,7 +1,7 @@
 // Game rules only: no screen code. State is plain JSON, luck is seeded.
 (function(g){
 const node=typeof module!=='undefined';
-const MAP=node?require('./map.js'):g.MAP, UNITS=node?require('./units.js'):g.UNITS;
+const MAP=node?require('./map.js'):g.MAP, UNITS=node?require('./units.js'):g.UNITS, DEC=node?require('./decisions.js'):g.DECISIONS;
 const VERSION=1, LAST=6, STACK=4, MAXFAT=4;
 const TURNS=['June 25-30, 1950','July 1-15, 1950','July 16-31, 1950','August 1-15, 1950','August 16-31, 1950','September 1-15, 1950'];
 const TYPES={
@@ -41,7 +41,7 @@ function supplyMap(s,side){ // cost from a source through land you hold; missing
 function supply(s,side,area,sm){const c=(sm||supplyMap(s,side))[area];if(c===undefined)return .5;return side==='UN'?(c<=4?1:.85):clamp(1.04-.085*c,.55,1)}
 
 function newGame(seed,diff){
- const s={v:VERSION,rng:seed|0,seed:seed|0,diff:DIFF[diff]?diff:'normal',turn:1,units:{},owner:{},stance:{},dug:{},sp:{UN:7,KP:14},seen:{},reports:[],over:null,lost:{UN:0,KP:0},done:{}};
+ const s={v:VERSION,rng:seed|0,seed:seed|0,diff:DIFF[diff]?diff:'normal',turn:1,units:{},owner:{},stance:{},dug:{},sp:{UN:7,KP:14},seen:{},reports:[],over:null,lost:{UN:0,KP:0},done:{},standing:60,decided:{}};
  const north=['chongjin','hyesanjin','kanggye','sinuiju','unsan','huichon','tokchon','chosin','hungnam','wonsan','anju','pyongyang','chinnampo','sariwon','haeju','chorwon','kumhwa','hwachon','kansong'];
  for(const a in MAP.areas){s.owner[a]=north.includes(a)?'KP':'UN';s.stance[a]='hold';s.dug[a]=0}
  for(const u of UNITS)if(u[8])addUnit(s,u,u[8]);
@@ -138,13 +138,17 @@ function arrive(s,side){const got=[];for(const u of UNITS)if(u[3]===side&&u[9]&&
   const spots=side==='UN'?[u[10],'pusan','masan','pohang']:[u[10],'pyongyang','wonsan','sariwon'];const a=spots.find(x=>s.owner[x]===side&&at(s,x).length<STACK);if(a){addUnit(s,u,a);s.done[u[0]]=1;got.push({name:u[1],area:a})}}return got}
 
 function verdict(s){if(s.owner.pusan!=='UN')return'defeat';if(HIST.some(a=>s.owner[a]!=='UN'))return'worse';return EXTRA.filter(a=>s.owner[a]==='UN').length>=5?'better':'matched'}
-function checkEnd(s){if(!s.over&&s.owner.pusan==='KP')s.over='defeat'}
+function land(s,id){const u=UNITS.find(x=>x[0]===id);const a=[u[10],'pusan','masan','pohang'].find(x=>s.owner[x]==='UN'&&at(s,x).length<STACK);if(!a||s.done[id])return false;addUnit(s,u,a);s.done[id]=1;return true}
+// Decisions waiting this turn, and the act of making one.
+function pending(s){return s.over?[]:Object.keys(DEC).filter(k=>DEC[k].turn===s.turn&&!s.decided[k]&&(!DEC[k].when||DEC[k].when(s)))}
+function decide(s,id,n){const d=DEC[id];if(!pending(s).includes(id)||!d.choices[n])return null;const text=d.choices[n].run(s,R);s.decided[id]=n+1;checkEnd(s);return{text,real:d.real}}
+function checkEnd(s){if(!s.over&&s.standing<=0)s.over='relieved';if(!s.over&&s.owner.pusan==='KP')s.over='defeat'}
 function endTurn(s){ // your orders are in: enemy moves, then the calendar turns
  if(s.over)return s;const mark=s.reports.length?s.reports[s.reports.length-1]:null;
  upkeep(s,'UN');freshen(s,'KP');arrive(s,'KP');s.phase='enemy';aiPhase(s,'KP');upkeep(s,'KP');
  s.lastEnemy=s.reports.slice(mark?s.reports.indexOf(mark)+1:0);
  if(s.over)return s;if(s.turn>=LAST){s.over=verdict(s);return s}
- s.turn++;for(const k of['UN','KP'])s.sp[k]=Math.min(20,s.sp[k]+INCOME[k][s.turn-1]);
+ s.turn++;for(const k of['UN','KP'])s.sp[k]=Math.min(20,s.sp[k]+INCOME[k][s.turn-1]+(k==='UN'?(s.standing>=70?2:s.standing<40?-2:0):0));
  s.news=arrive(s,'UN');freshen(s,'UN');for(const u of Object.values(s.units))if(s.news.some(n=>n.name===u.name))u.acted=false;s.phase='orders';return s}
 
 // ---------- computer players ----------
@@ -178,7 +182,7 @@ function cover(s){ // stand-in commander for test games
   let b=u.area,bv=val(u.area)+.1;const r=reach(s,u.id);for(const a in r){if(s.owner[a]!=='UN')continue;const v=val(a);if(v>bv){b=a;bv=v}}if(b!==u.area)move(s,u.id,b)}}
 
 function load(txt){try{const s=typeof txt==='string'?JSON.parse(txt):txt;if(!s||s.v!==VERSION||!s.units||!s.owner||typeof s.rng!=='number'||!(s.turn>=1&&s.turn<=LAST))return null;
-  for(const a in MAP.areas)if(!s.owner[a]||!s.stance[a])return null;for(const u of Object.values(s.units))if(!MAP.areas[u.area]||!(u.str>0))return null;return s}catch(e){return null}}
-const R={VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,EXTRA,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far};
+  for(const a in MAP.areas)if(!s.owner[a]||!s.stance[a])return null;for(const u of Object.values(s.units))if(!MAP.areas[u.area]||!(u.str>0))return null;if(typeof s.standing!=='number')s.standing=60;s.decided=s.decided||{};s.done=s.done||{};return s}catch(e){return null}}
+const R={VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,EXTRA,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen};
 if(node)module.exports=R;else g.Rules=R;
 })(this);
