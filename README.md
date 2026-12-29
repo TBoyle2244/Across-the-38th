@@ -1,5 +1,5 @@
 # Across the 38th
-A Korean War strategy game for phones. You are MacArthur. Version 0.4 covers the invasion, the Pusan Perimeter, the Inchon landing and the retaking of Seoul, June 25 to October 15, 1950.
+A Korean War strategy game for phones. You are MacArthur. Version 0.5 covers the invasion, the Pusan Perimeter, the Inchon landing, the retaking of Seoul and the march north, June 25 to November 24, 1950.
 
 Open `index.html`, or turn on GitHub Pages for this repo. No build step.
 
