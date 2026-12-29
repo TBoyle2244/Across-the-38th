@@ -2,8 +2,8 @@
 (function(g){
 const node=typeof module!=='undefined';
 const MAP=node?require('./map.js'):g.MAP, UNITS=node?require('./units.js'):g.UNITS, DEC=node?require('./decisions.js'):g.DECISIONS;
-const VERSION=1, LAST=6, STACK=4, MAXFAT=4;
-const TURNS=['June 25-30, 1950','July 1-15, 1950','July 16-31, 1950','August 1-15, 1950','August 16-31, 1950','September 1-15, 1950'];
+const VERSION=1, LAST=8, STACK=4, MAXFAT=4;
+const TURNS=['June 25-30, 1950','July 1-15, 1950','July 16-31, 1950','August 1-15, 1950','August 16-31, 1950','September 1-15, 1950','September 16-30, 1950','October 1-15, 1950'];
 const TYPES={
  frontal:{name:'Frontal assault',hold:1,delay:1.1,fall:1,counter:.9,own:1.3,cost:1},
  flank:{name:'Flank',hold:1.4,delay:1.2,fall:.8,counter:1.1,own:.95,cost:1},
@@ -14,14 +14,22 @@ const TYPES={
 const STANCES={hold:'Hold',delay:'Delay',fall:'Fall back',counter:'Counterattack'};
 const PRIOR={hold:.45,delay:.25,fall:.1,counter:.2};
 const GROUND={open:1,hills:1.2,mountain:1.45};
-const INCOME={UN:[7,8,9,11,13,14],KP:[14,13,11,10,9,8]};
+const INCOME={UN:[7,8,9,11,13,14,16,16],KP:[14,13,11,10,9,8,6,5]};
 const DIFF={easy:{name:'Easy',kp:.88,wild:3},normal:{name:'Normal',kp:1,wild:2},hard:{name:'Hard',kp:1.06,wild:1}};
 // Air missions. Planes weaken, help or reveal; only troops take ground.
-const AIRMAX=[3,3,4,4,5,5], SKY={open:1,hills:.7,mountain:.45}, CUT=1.15, HELP=1.3, COVER=1.4;
+const AIRMAX=[3,3,4,4,5,5,6,6], SKY={open:1,hills:.7,mountain:.45}, CUT=1.15, HELP=1.3, COVER=1.4;
 const AIR={
  strike:{name:'Strike the troops'},support:{name:'Support your attack'},cover:{name:'Cover the defenders'},cut:{name:'Cut roads and rail'},scout:{name:'Scout'}};
+const MATCH=17;
 const HIST=['pusan','masan','taegu','pohang'];
-const EXTRA=['andong','kumchon','chinju','taejon','namwon','chonju','kwangju','chongju','chungju','kunsan','wonju','samchok'];
+// The North stays closed to your ground troops until Washington lets you cross, which comes in a later version.
+const NORTH=['chongjin','hyesanjin','kanggye','sinuiju','unsan','huichon','tokchon','chosin','hungnam','wonsan','anju','pyongyang','chinnampo','sariwon','haeju','chorwon','kumhwa','hwachon','kansong'];
+const SOUTH=Object.keys(MAP.areas).filter(a=>!NORTH.includes(a));
+const shut=(side,a)=>side==='UN'&&NORTH.includes(a);
+// Landings. need: standing Washington wants before it says yes. tide: how much of the first wave gets ashore in time.
+const LAND={first:4,force:6,prep:2,wave:.5,surprise:1.25,leak:.4,cost:5,win:12,fail:20,
+ beaches:{inchon:{need:45,tide:.85,luck:.32},kunsan:{need:30,tide:1,luck:.22},pohang:{need:20,tide:1,luck:.22},wonsan:{need:101,tide:1,luck:.22},chinnampo:{need:101,tide:.9,luck:.22}}};
+const FORCE=['um1','u7'];
 
 const NB={};for(const id in MAP.areas)NB[id]=[];
 for(const k in MAP.links){const[a,b]=k.split('-');NB[a].push([b,MAP.links[k]]);NB[b].push([a,MAP.links[k]])}
@@ -42,25 +50,27 @@ function supplyMap(s,side){ // cost from a source through land you hold; missing
  const d={},q=[];for(const a of src)if(s.owner[a]===side){d[a]=0;q.push(a)}
  while(q.length){q.sort((a,b)=>d[a]-d[b]);const x=q.shift();for(const[n,t]of NB[x]){if(s.owner[n]!==side)continue;const c=d[x]+{rail:.5,road:1,track:2}[t]+(side==='KP'&&s.phase==='enemy'&&s.fx.cut[n]?CUT:0);if(!(n in d)||c<d[n]){d[n]=c;q.push(n)}}}
  return d}
-function supply(s,side,area,sm){const c=(sm||supplyMap(s,side))[area];if(c===undefined)return .5;return side==='UN'?(c<=4?1:.85):clamp(1.04-.085*c,.55,1)}
+function supply(s,side,area,sm){const c=(sm||supplyMap(s,side))[area];if(c===undefined)return .5;return side==='UN'?(c<=4?1:.85):clamp(1.04-.085*(c+(lifeline(s,area)?LIFELINE:0)),.4,1)}
+// After a landing, holding Seoul takes away the main railway feeding the enemy army further south.
+const LIFELINE=2.5;
+function lifeline(s,area){return !!(s.landing&&s.landing.done==='ashore'&&s.owner.seoul==='UN'&&SOUTH.includes(area)&&MAP.areas[area].y>MAP.areas.seoul.y)}
 
 const noFx=()=>({strike:{},support:{},cover:{},cut:{}});
 function newGame(seed,diff){
- const s={v:VERSION,rng:seed|0,seed:seed|0,diff:DIFF[diff]?diff:'normal',turn:1,units:{},owner:{},stance:{},dug:{},sp:{UN:7,KP:14},seen:{},reports:[],over:null,lost:{UN:0,KP:0},done:{},standing:60,decided:{},air:AIRMAX[0],rain:0,fx:noFx()};
- const north=['chongjin','hyesanjin','kanggye','sinuiju','unsan','huichon','tokchon','chosin','hungnam','wonsan','anju','pyongyang','chinnampo','sariwon','haeju','chorwon','kumhwa','hwachon','kansong'];
- for(const a in MAP.areas){s.owner[a]=north.includes(a)?'KP':'UN';s.stance[a]='hold';s.dug[a]=0}
+ const s={v:VERSION,rng:seed|0,seed:seed|0,diff:DIFF[diff]?diff:'normal',turn:1,units:{},owner:{},stance:{},dug:{},sp:{UN:7,KP:14},seen:{},reports:[],over:null,lost:{UN:0,KP:0},done:{},standing:60,decided:{},air:AIRMAX[0],rain:0,fx:noFx(),landing:null,promise:false};
+ for(const a in MAP.areas){s.owner[a]=NORTH.includes(a)?'KP':'UN';s.stance[a]='hold';s.dug[a]=0}
  for(const u of UNITS)if(u[8])addUnit(s,u,u[8]);
  s.phase='opening';s.surprise=true;aiPhase(s,'KP');s.surprise=false;s.phase='orders';
  freshen(s,'UN');return s}
 function addUnit(s,u,area){const[id,name,short,side,nat,str,q,arm]=u;const k=side==='KP'?DIFF[s.diff].kp:1;
- s.units[id]={id,name,short,side,nat,str,max:Math.min(10,str+1),q:q*k,arm:!!arm,area,fat:0,acted:false,pinned:false}}
+ s.units[id]={id,name,short,side,nat,str,max:Math.min(10,str+1),q:q*k,arm:!!arm,area,fat:0,acted:false,pinned:false};if(u[11])s.units[id].fixed=true}
 function freshen(s,side){for(const u of Object.values(s.units))if(u.side===side){u.acted=u.pinned;u.pinned=false}}
 
 function reach(s,uid){ // {area: cost}
- const u=s.units[uid],out={};if(!u||u.acted||s.over)return out;
+ const u=s.units[uid],out={};if(!u||u.acted||u.fixed||s.over)return out;
  const max=u.nat==='US'||u.arm?4.5:4,d={[u.area]:0},q=[u.area];
  while(q.length){q.sort((a,b)=>d[a]-d[b]);const x=q.shift();if(x!==u.area&&s.owner[x]!==u.side)continue;
-  for(const[n,t]of NB[x]){if(at(s,n,other(u.side)).length)continue;const c=d[x]+{rail:.8,road:1,track:1.8}[t]+(s.owner[n]!==u.side?1:0)+(u.side==='KP'&&s.phase==='enemy'&&(s.fx.cut[n]||s.fx.cut[x])?1:0);if(c<=max&&(!(n in d)||c<d[n])){d[n]=c;q.push(n)}}}
+  for(const[n,t]of NB[x]){if(at(s,n,other(u.side)).length||shut(u.side,n)&&s.owner[n]!==u.side)continue;const c=d[x]+{rail:.8,road:1,track:1.8}[t]+(s.owner[n]!==u.side?1:0)+(u.side==='KP'&&s.phase==='enemy'&&(s.fx.cut[n]||s.fx.cut[x])?1:0);if(c<=max&&(!(n in d)||c<d[n])){d[n]=c;q.push(n)}}}
  for(const a in d)if(a!==u.area&&at(s,a,u.side).length<STACK)out[a]=d[a];return out}
 function take(s,a,side){if(s.owner[a]!==side){s.owner[a]=side;s.dug[a]=0;s.stance[a]='hold'}checkEnd(s)}
 function move(s,uid,to){if(!(to in reach(s,uid)))return false;const u=s.units[uid];u.area=to;u.acted=true;take(s,to,u.side);return true}
@@ -72,7 +82,7 @@ function estimate(s,a,viewer){const us=at(s,a,other(viewer));const n=us.reduce((
  if(s.seen[a]===viewer+s.turn)return{n:us.length,str:n,exact:true};
  let h=s.seed^(s.turn*7919);for(const c of a+viewer)h=Math.imul(h^c.charCodeAt(0),16777619);return{n:us.length,str:n*(1+(((h>>>0)%1000)/1000-.5)*.6),exact:false}}
 
-function eligible(s,side,target){return Object.values(s.units).filter(u=>u.side===side&&!u.acted&&u.fat<MAXFAT&&link(u.area,target))}
+function eligible(s,side,target){return Object.values(s.units).filter(u=>u.side===side&&!u.acted&&!u.fixed&&u.fat<MAXFAT&&link(u.area,target)&&!shut(side,target))}
 function options(s,side,target,ids){
  let us=eligible(s,side,target);if(ids)us=us.filter(u=>ids.includes(u.id));
  us.sort((a,b)=>b.str*b.q-a.str*a.q);us=us.slice(0,6);
@@ -84,14 +94,18 @@ function options(s,side,target,ids){
  return Object.keys(TYPES).map(type=>{const units=(type==='probe'?us.slice(-1):us).map(u=>u.id),cost=type==='probe'?0:units.length*TYPES[type].cost;
   let w=!us.length?'No fresh divisions next to it':why[type]||(cost>s.sp[side]?'Needs '+cost+' supply':'');return{type,ok:!w,why:w,cost,units}})}
 
+// By September the invaders are worn out, and a landing behind them shakes every division still in the South.
+const WORN=.88,SHAKEN=.75;
+const nerve=(s,u)=>u.side!=='KP'||u.fixed||!SOUTH.includes(u.area)?1:(s.turn>=6?WORN:1)*(shaken(s)?SHAKEN:1);
+const shaken=s=>!!(s.landing&&s.landing.done==='ashore'&&s.landing.beach!=='pohang'&&!s.landing.quiet);
 function power(s,ids,target,type){const side=s.units[ids[0]].side,sm=supplyMap(s,side);let p=0;
- for(const id of ids){const u=s.units[id];p+=u.str*u.q*(1-.12*u.fat)*supply(s,side,u.area,sm)*(link(u.area,target)==='track'?.85:1)}
+ for(const id of ids){const u=s.units[id];p+=u.str*u.q*nerve(s,u)*(1-.12*u.fat)*supply(s,side,u.area,sm)*(link(u.area,target)==='track'?.85:1)}
  if(type==='flank'&&MAP.areas[target].terrain==='mountain')p*=.8;
  if(type==='armor'&&MAP.areas[target].terrain==='hills')p*=.88;
  if(side==='UN'&&s.fx.support[target])p*=HELP;
  if(s.surprise)p*=1.45;return p}
 function guard(s,target,stance,q){const us=at(s,target);if(!us.length)return .1;const side=us[0].side,sup=supply(s,side,target);
- let p=0;for(const u of us)p+=u.str*(q||u.q)*(1-.1*u.fat)*sup;
+ let p=0;for(const u of us)p+=u.str*(q||u.q)*nerve(s,u)*(1-.1*u.fat)*sup;
  let gr=GROUND[MAP.areas[target].terrain]*(1+.15*s.dug[target]);if(stance==='counter')gr=1+(gr-1)*.5;
  return p*gr*{hold:1,delay:.92,counter:1.15,fall:1}[stance]}
 const NEED={hold:1.12,delay:1,counter:1.08},SIG=.2;
@@ -129,7 +143,7 @@ function attack(s,side,target,type,ids){
  if(rep.outcome!=='held'&&rep.outcome!=='probe'){
   const left=def.filter(u=>s.units[u.id]);rep.gone+=retreat(s,left,target,side);rep.took=true;take(s,target,side);
   const alive=us.filter(u=>s.units[u.id]).sort((a,b)=>(type==='armor'?b.arm-a.arm:0)||b.str*b.q-a.str*a.q);alive.slice(0,2).forEach(u=>u.area=target);
-  if(type==='armor'&&!s.over){const tk=alive.find(u=>u.arm&&u.area===target);const go=tk&&NB[target].filter(([n,t])=>t!=='track'&&s.owner[n]!==side&&!at(s,n).length).map(n=>n[0]).sort((a,b)=>far(a,side==='KP'?'pusan':'pyongyang')-far(b,side==='KP'?'pusan':'pyongyang'))[0];
+  if(type==='armor'&&!s.over){const tk=alive.find(u=>u.arm&&u.area===target);const go=tk&&NB[target].filter(([n,t])=>t!=='track'&&s.owner[n]!==side&&!shut(side,n)&&!at(s,n).length).map(n=>n[0]).sort((a,b)=>far(a,side==='KP'?'pusan':'pyongyang')-far(b,side==='KP'?'pusan':'pyongyang'))[0];
    if(go){tk.area=go;take(s,go,side);rep.push=go}}
  }else if(type==='frontal')def.forEach(u=>{if(s.units[u.id])u.pinned=true});
  rep.lossA=before.A-us.reduce((t,u)=>t+(s.units[u.id]?u.str:0),0);rep.lossD=before.D-def.reduce((t,u)=>t+(s.units[u.id]?u.str:0),0);
@@ -138,7 +152,7 @@ function attack(s,side,target,type,ids){
 function strikeHit(s,a){return 1.15*SKY[MAP.areas[a].terrain]*(1-.2*s.dug[a])}
 function airOptions(s,a){const foe=at(s,a,'KP').length,mine=at(s,a,'UN').length,low=s.over?'The war is over':s.air<1?'No missions left this turn':'';
  const why={strike:!foe?'No enemy troops here':(s.fx.strike[a]||0)>=2?'Already hit twice this turn':'',
-  support:!foe?'No enemy troops here':s.fx.support[a]?'Already supported':!eligible(s,'UN',a).length?'None of your ready divisions are next to it':'',
+  support:!foe?'No enemy troops here':s.fx.support[a]?'Already supported':!eligible(s,'UN',a).length&&!(landingReady(s)&&s.landing.beach===a)?'None of your ready divisions are next to it':'',
   cover:!mine?'None of your troops are here':s.fx.cover[a]?'Already covered':'',cut:s.owner[a]!=='KP'?'You hold this area':s.fx.cut[a]?'Already cut':'',
   scout:!foe?'No enemy troops here':s.seen[a]==='UN'+s.turn?'Already scouted':''};
  return(s.owner[a]==='UN'?['cover']:['strike','support','cut','scout']).map(type=>({type,ok:!(low||why[type]),why:why[type]||low}))}
@@ -151,23 +165,60 @@ function upkeep(s,side){const sm=supplyMap(s,side);for(const u of Object.values(
   if(!(u.area in sm)){hurt(s,u,.12);if(u.str<1)kill(s,u);continue}
   const near=NB[u.area].some(n=>at(s,n[0],other(side)).length);
   if(!u.acted){u.fat=Math.max(0,u.fat-2)}else u.fat=Math.max(0,u.fat-.5);
-  u.str=Math.min(u.max,u.str+(side==='UN'?.65:.25)*(near?.6:1))}}
-function arrive(s,side){const got=[];for(const u of UNITS)if(u[3]===side&&u[9]&&u[9]<=s.turn&&!s.done[u[0]]){
-  const spots=side==='UN'?[u[10],'pusan','masan','pohang']:[u[10],'pyongyang','wonsan','sariwon'];const a=spots.find(x=>s.owner[x]===side&&at(s,x).length<STACK);if(a){addUnit(s,u,a);s.done[u[0]]=1;got.push({name:u[1],area:a})}}return got}
+  u.str=Math.min(u.max,u.str+(side==='UN'?.65:s.turn<6?.25:0)*(near?.6:1))}}
+function arrive(s,side){const got=[];for(const u of UNITS)if(u[3]===side&&u[9]&&u[9]<=s.turn&&!s.done[u[0]]&&!(u[11]&&(s.owner[u[10]]!==side||at(s,u[10]).length>=STACK))&&!(FORCE.includes(u[0])&&s.landing)){
+  const spots=side==='UN'?[u[10],'pusan','masan','pohang']:[u[10],'pyongyang','wonsan','sariwon'];const a=spots.find(x=>s.owner[x]===side&&at(s,x).length<STACK);if(a){addUnit(s,u,a);s.done[u[0]]=1;if(u[11])garrison(s,u[0]);got.push({name:u[1],area:a})}}return got}
 
-function verdict(s){if(s.owner.pusan!=='UN')return'defeat';if(HIST.some(a=>s.owner[a]!=='UN'))return'worse';return EXTRA.filter(a=>s.owner[a]==='UN').length>=5?'better':'matched'}
+const freed=s=>SOUTH.filter(a=>s.owner[a]==='UN').length;
+function verdict(s){if(s.owner.pusan!=='UN')return'defeat';const n=freed(s);if(s.owner.seoul!=='UN'||n<MATCH)return'worse';return n===SOUTH.length?'better':'matched'}
 function land(s,id){const u=UNITS.find(x=>x[0]===id);const a=[u[10],'pusan','masan','pohang'].find(x=>s.owner[x]==='UN'&&at(s,x).length<STACK);if(!a||s.done[id])return false;addUnit(s,u,a);s.done[id]=1;return true}
+// ---------- landings ----------
+// How strongly the enemy guards each beach is settled by luck in every game. The real Inchon garrison was about 2,000 men.
+function garrison(s,id){const u=s.units[id],x=rnd(s);u.str=x<.55?2:x<.82?3.5:5;u.max=u.str;s.dug[u.area]=Math.max(s.dug[u.area],1)}
+function beaches(s){return Object.entries(LAND.beaches).map(([beach,b])=>{const l=s.landing;
+ const why=l&&l.done?'The landing force has been used':NORTH.includes(beach)?'Washington will not allow a landing north of the 38th yet':s.turn<LAND.first?'Planning can start in August':
+  l&&l.beach===beach?'Already planned':s.turn+LAND.prep>LAST?'Too late to plan a landing':!l&&FORCE.some(id=>s.done[id])?'The landing force has gone to Pusan':s.owner[beach]==='UN'?'You already hold this port':s.standing<b.need?'Washington says no. It wants standing of '+b.need:'';
+ return{beach,ok:!why&&!s.over,why,need:b.need}})}
+function planLanding(s,beach){const o=beaches(s).find(x=>x.beach===beach);if(!o||!o.ok)return false;const extra=s.landing?s.landing.extra:0;
+ s.landing={beach,ready:Math.max(LAND.force,s.turn+LAND.prep),leak:false,extra,done:''};return true}
+function cancelLanding(s){if(!s.landing||s.landing.done||s.over)return false;s.landing=null;return true}
+const landingReady=s=>!!(s.landing&&!s.landing.done&&s.turn>=s.landing.ready);
+function landingForce(s){return FORCE.map(id=>{const u=UNITS.find(x=>x[0]===id);return{id,name:u[1],str:Math.min(10,u[5]+(id==='um1'&&s.landing?s.landing.extra:0)),q:u[6]}})}
+// Only the Marines go in on the first tide. The 7th Division follows once the beach is safe.
+function wave(s){const l=s.landing,b=LAND.beaches[l.beach],m=landingForce(s)[0];return m.str*m.q*LAND.wave*b.tide*(l.leak?1:LAND.surprise)*(s.fx.support[l.beach]?HELP:1)}
+function landingWhy(s){const l=s.landing;return s.over?'The war is over':!l||l.done?'No landing is planned':s.turn<l.ready?'Not ready yet':s.sp.UN<LAND.cost?'Needs '+LAND.cost+' supply':at(s,l.beach,'UN').length>STACK-FORCE.length?'No room ashore':''}
+function landingOdds(s){const l=s.landing;if(!l||l.done)return 0;if(!at(s,l.beach,'KP').length)return 1;
+ const e=estimate(s,l.beach,'UN'),real=at(s,l.beach).reduce((t,u)=>t+u.str,0),A=wave(s)*real/Math.max(.5,e.str);let p=0;
+ for(const k in PRIOR)p+=PRIOR[k]*(k==='fall'?1:cdf(Math.log(A*TYPES.frontal[k]/guard(s,l.beach,k)/NEED[k])/LAND.beaches[l.beach].luck));return p}
+function launch(s){if(landingWhy(s))return null;const l=s.landing,b=l.beach,def=at(s,b,'KP'),stance=s.stance[b],force=landingForce(s);
+ const owned=s.owner[b]==='UN',sum=()=>def.reduce((t,u)=>t+(s.units[u.id]?u.str:0),0),before=sum();s.sp.UN-=LAND.cost;
+ const r=def.length?wave(s)*TYPES.frontal[stance]*Math.exp(gauss(s)*LAND.beaches[b].luck)/guard(s,b,stance):9,won=!def.length||stance==='fall'||r>NEED[stance];
+ const rep={turn:s.turn,side:'UN',target:b,type:'landing',stance,from:[],ids:FORCE.slice(),names:force.map(f=>f.name),defs:def.map(u=>u.name),outcome:won?'ashore':'repulsed',gone:0,took:won,push:null,air:!!s.fx.support[b],empty:!def.length,leak:l.leak};
+ if(won){def.forEach(u=>hurt(s,u,.3));for(const u of def)if(u.str<1){kill(s,u);rep.gone++}rep.gone+=retreat(s,def.filter(u=>s.units[u.id]),b,'UN');take(s,b,'UN')}
+ else def.forEach(u=>hurt(s,u,.12));
+ const lose=won?[def.length?clamp(.12*Math.pow(1/r,.7),.02,.3):0,0]:[.45,.1];
+ const spots=won?[b]:['pusan','masan','pohang','taegu'];let lossA=0;
+ FORCE.forEach((id,i)=>{const a=spots.find(x=>s.owner[x]==='UN'&&at(s,x).length<STACK);s.done[id]=1;if(!a){lossA+=force[i].str;s.lost.UN+=force[i].str;return}
+  addUnit(s,UNITS.find(x=>x[0]===id),a);const u=s.units[id];u.str=force[i].str;u.max=Math.min(10,u.str+1);if(lose[i])lossA+=hurt(s,u,lose[i]);u.acted=true;u.fat=1});
+ l.done=won?'ashore':'failed';l.turn=s.turn;l.quiet=!def.length&&won&&owned;s.standing=clamp(s.standing+(won?LAND.win:-LAND.fail),0,100);
+ rep.lossA=lossA;rep.lossD=before-sum();s.reports.push(rep);checkEnd(s);return rep}
 // Decisions waiting this turn, and the act of making one.
 function pending(s){return s.over?[]:Object.keys(DEC).filter(k=>DEC[k].turn===s.turn&&!s.decided[k]&&(!DEC[k].when||DEC[k].when(s)))}
 function decide(s,id,n){const d=DEC[id];if(!pending(s).includes(id)||!d.choices[n])return null;const text=d.choices[n].run(s,R);s.decided[id]=n+1;checkEnd(s);return{text,real:d.real}}
-function checkEnd(s){if(!s.over&&s.standing<=0)s.over='relieved';if(!s.over&&s.owner.pusan==='KP')s.over='defeat'}
+function checkEnd(s){if(!s.over&&s.standing<=0)s.over='relieved';if(!s.over&&s.owner.pusan==='KP')s.over='defeat';if(!s.over&&s.landing&&s.landing.done&&freed(s)===SOUTH.length)s.over='better'}
+// An empty area with nothing but the other side's ground around it changes hands. Pusan has to be taken by troops.
+function sweep(s,side){for(const a in MAP.areas)if(a!=='pusan'&&s.owner[a]!==side&&!at(s,a).length&&NB[a].every(n=>s.owner[n[0]]===side)){s.owner[a]=side;s.dug[a]=0;s.stance[a]='hold'}checkEnd(s)}
 function endTurn(s){ // your orders are in: enemy moves, then the calendar turns
  if(s.over)return s;const mark=s.reports.length?s.reports[s.reports.length-1]:null;
- upkeep(s,'UN');freshen(s,'KP');arrive(s,'KP');s.phase='enemy';aiPhase(s,'KP');upkeep(s,'KP');
+ sweep(s,'UN');if(s.over)return s;upkeep(s,'UN');freshen(s,'KP');arrive(s,'KP');s.phase='enemy';aiPhase(s,'KP');sweep(s,'KP');upkeep(s,'KP');
  s.lastEnemy=s.reports.slice(mark?s.reports.indexOf(mark)+1:0);
  if(s.over)return s;if(s.turn>=LAST){s.over=verdict(s);return s}
+ return nextTurn(s)}
+function nextTurn(s){s.note='';
+ if(s.promise){s.promise=false;const ok=s.owner.seoul==='UN';s.standing=clamp(s.standing+(ok?6:-14),0,100);s.note=ok?'Seoul is yours, as you promised. Standing rises 6.':'You announced that Seoul was free. It is not. Standing falls 14.';checkEnd(s);if(s.over)return s}
  s.turn++;for(const k of['UN','KP'])s.sp[k]=Math.min(20,s.sp[k]+INCOME[k][s.turn-1]+(k==='UN'?(s.standing>=70?2:s.standing<40?-2:0):0));
- weather(s);s.news=arrive(s,'UN');freshen(s,'UN');for(const u of Object.values(s.units))if(s.news.some(n=>n.name===u.name))u.acted=false;s.phase='orders';return s}
+ weather(s);const l=s.landing;if(l&&!l.done&&s.turn>l.ready&&!l.leak&&rnd(s)<LAND.leak){l.leak=true;const g=at(s,l.beach,'KP')[0];if(g){g.str=Math.min(10,g.str+2.5);g.max=Math.max(g.max,g.str)}s.note='Word of the landing has leaked. Expect more troops at '+MAP.areas[l.beach].name+', and no surprise.'}
+ s.news=arrive(s,'UN');freshen(s,'UN');for(const u of Object.values(s.units))if(s.news.some(n=>n.name===u.name))u.acted=false;s.phase='orders';return s}
 
 // ---------- computer players ----------
 function best(s,side,minP){const out=[];const goal=side==='KP'?'pusan':'pyongyang';
@@ -185,20 +236,31 @@ function airBot(s,plan){let n=0;while(s.air>0&&n++<12){const c=[];
    c.push([a,o.type,o.type==='strike'?strikeHit(s,a):o.type==='cover'?.5+foe*.25:o.type==='support'?1.1:Object.keys(supplyMap(s,'KP')).includes(a)?1.4-far(a,'taejon')*.12:0])}
   if(!c.length)break;c.sort((x,y)=>y[2]*(.8+rnd(s)*.4)-x[2]*(.8+rnd(s)*.4));fly(s,c[0][0],c[0][1])}}
 function aiPhase(s,side){let guardn=0;const wild=DIFF[s.diff].wild;
- while(!s.over&&guardn++<14){const c=best(s,side,side==='KP'?.55:.72);if(!c.length)break;
+ while(!s.over&&guardn++<14){const c=best(s,side,side==='KP'?.55:s.turn>5?.58:.72);if(!c.length)break;
   const seen=new Set(),top=c.filter(x=>{const k=x.t+x.o.type;if(seen.has(k)||x.score<c[0].score-Math.abs(c[0].score)*.2)return false;seen.add(k);return true}).slice(0,wild+1);
   const x=top[Math.floor(rnd(s)*top.length)];if(!attack(s,side,x.t,x.o.type,x.o.units))break}
- if(s.over)return;side==='KP'?advance(s):cover(s);
+ if(s.over)return;side==='KP'?advance(s):s.turn>5?push(s):cover(s);
  for(const a in MAP.areas)if(s.owner[a]===side&&at(s,a,side).length){
   if(at(s,a,side).some(u=>!u.acted)&&s.dug[a]<2)dig(s,a,side);
   const mine=at(s,a,side).reduce((t,u)=>t+u.str*u.q,0),foe=NB[a].reduce((t,n)=>t+(at(s,n[0],other(side)).length?estimate(s,n[0],side).str:0),0),r=foe/mine,x=rnd(s);
   s.stance[a]=a==='pusan'?'hold':r>2.6?(x<.6?'fall':'delay'):r>1.7?(x<.5?'delay':x<.85?'hold':'fall'):x<.55?'hold':x<.8?'counter':'delay'}}
 function advance(s){const goals=['taegu','pusan','masan','pohang'];
  const us=Object.values(s.units).filter(u=>u.side==='KP'&&!u.acted).sort((a,b)=>far(a.area,'pusan')-far(b.area,'pusan'));
+ const ashore=s.landing&&s.landing.done==='ashore',lost=ashore&&s.owner.seoul==='UN';
  for(const u of us){if(!s.units[u.id])continue;let g=goals[(u.id.charCodeAt(1)+u.id.length)%4];if(s.owner[g]==='KP')g='pusan';
+  // Cut off from home, the army heads north. Before that, whoever is closer to Seoul than to Pusan goes to save it.
+  if(lost&&SOUTH.includes(u.area))g='chorwon';else if(ashore&&far(u.area,'seoul')<=far(u.area,'pusan'))g='seoul';
   const val=a=>{const n=at(s,a,'KP').filter(x=>x!==u).length;const hot=NB[a].reduce((t,x)=>t+at(s,x[0],'UN').length,0);return -far(a,g)-n*.45+(s.owner[a]!=='KP'?1.1:0)+(hot&&!n?.7:0)+(hot>0?.4:0)};
   if(u.fat>=3&&NB[u.area].some(x=>at(s,x[0],'UN').length))continue;
   let b=u.area,bv=val(u.area)+.2;const r=reach(s,u.id);for(const a in r){const v=val(a)+rnd(s)*.3;if(v>bv){b=a;bv=v}}if(b!==u.area)move(s,u.id,b);if(s.over)return}}
+function push(s){ // stand-in commander going north: walk into open ground, close up to the enemy, keep Pusan held
+ for(const u of Object.values(s.units).filter(u=>u.side==='UN'&&!u.acted)){if(s.over)return;if(u.area==='pusan'&&at(s,'pusan','UN').length<2)continue;
+  const hot=a=>NB[a].filter(n=>at(s,n[0],'KP').length&&!NORTH.includes(n[0])).length;if(u.fat>=2&&hot(u.area))continue;
+  const foes=SOUTH.filter(a=>s.owner[a]==='KP');if(!foes.length)return;
+  const val=a=>-Math.min(...foes.map(f=>far(a,f)))+(s.owner[a]==='KP'?1.6:0)+(hot(a)?.4:0)-at(s,a,'UN').filter(x=>x!==u).length*.2;
+  let b=u.area,bv=val(b)+.3;const r=reach(s,u.id);for(const a in r){const v=val(a);if(v>bv){b=a;bv=v}}if(b!==u.area)move(s,u.id,b)}}
+function landBot(s,beach='inchon',min=.5){const l=s.landing;if(!l)return planLanding(s,beach);if(!landingReady(s))return;
+ for(const m of['scout','support','strike'])if(s.owner[beach]==='KP')fly(s,beach,m);if(landingOdds(s)>=min)launch(s)}
 function cover(s){ // stand-in commander for test games
  const us=Object.values(s.units).filter(u=>u.side==='UN'&&!u.acted);
  for(const u of us){const val=a=>{const foe=NB[a].reduce((t,x)=>t+(at(s,x[0],'KP').length?estimate(s,x[0],'UN').str:0),0),own=at(s,a,'UN').filter(x=>x!==u).reduce((t,x)=>t+x.str*x.q,0);
@@ -206,7 +268,10 @@ function cover(s){ // stand-in commander for test games
   let b=u.area,bv=val(u.area)+.1;const r=reach(s,u.id);for(const a in r){if(s.owner[a]!=='UN')continue;const v=val(a);if(v>bv){b=a;bv=v}}if(b!==u.area)move(s,u.id,b)}}
 
 function load(txt){try{const s=typeof txt==='string'?JSON.parse(txt):txt;if(!s||s.v!==VERSION||!s.units||!s.owner||typeof s.rng!=='number'||!(s.turn>=1&&s.turn<=LAST))return null;
-  for(const a in MAP.areas)if(!s.owner[a]||!s.stance[a])return null;for(const u of Object.values(s.units))if(!MAP.areas[u.area]||!(u.str>0))return null;if(typeof s.standing!=='number')s.standing=60;s.decided=s.decided||{};s.done=s.done||{};if(!s.fx||typeof s.air!=='number'){s.fx=noFx();s.rain=0;s.air=AIRMAX[s.turn-1]}return s}catch(e){return null}}
-const R={VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,EXTRA,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen,AIR,AIRMAX,airOptions,fly,airBot,strikeHit};
+  for(const a in MAP.areas)if(!s.owner[a]||!s.stance[a])return null;for(const u of Object.values(s.units))if(!MAP.areas[u.area]||!(u.str>0))return null;if(typeof s.standing!=='number')s.standing=60;s.decided=s.decided||{};s.done=s.done||{};if(!s.fx||typeof s.air!=='number'){s.fx=noFx();s.rain=0;s.air=AIRMAX[s.turn-1]}
+  if(s.landing===undefined){ // from before 0.4: a promised Inchon force is ready, and a war that ended in mid-September goes on
+   s.landing=s.inchon&&s.turn>=6?{beach:'inchon',ready:6,leak:false,extra:3,done:''}:null;s.promise=false;if(['better','matched','worse'].includes(s.over)){s.over=null;nextTurn(s)}}
+  return s}catch(e){return null}}
+const R={LAND,NORTH,SOUTH,MATCH,freed,beaches,planLanding,cancelLanding,landingReady,landingForce,landingWhy,landingOdds,launch,landBot,lifeline,shaken,nextTurn,VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen,AIR,AIRMAX,airOptions,fly,airBot,strikeHit};
 if(node)module.exports=R;else g.Rules=R;
 })(this);

@@ -30,9 +30,14 @@ formosa:{turn:5,title:'A letter for the newspapers',text:'You have written a mes
  choices:[
  {name:'Send it',effect:'Public support brings 6 supply. Standing falls 18',run(s){stand(s,-18);s.sp.UN=Math.min(24,s.sp.UN+6);return'The papers love it. The President does not.'}},
  {name:'Tear it up',effect:'Standing rises 5',run(s){stand(s,5);return'Nobody outside this room will ever know.'}}]},
-inchon:{turn:6,title:'Give up the Marines?',text:'Your staff wants to pull your best American troops off the line to land at Inchon, far behind the enemy. The defenders say they can\'t spare them.',
- when:s=>!!marines(s),real:'MacArthur pulled the Marine brigade out in early September. It landed at Inchon on September 15.',
+inchon:{turn:6,title:'Give up your best troops?',text:'Your staff wants to pull your best American troops off the line to join the landing. The defenders say they can\'t spare them.',
+ when:s=>!!(s.landing&&!s.landing.done&&marines(s)),real:'MacArthur pulled the Marine brigade out in early September. It rejoined the 1st Marine Division and landed at Inchon on September 15.',
  choices:[
- {name:'Pull them out for Inchon',effect:'You lose that unit now. Standing rises 12, and Inchon is on',run(s){const u=marines(s);s.inchon=true;stand(s,12);delete s.units[u.id];return u.name+' boards ship. Hold without them.'}},
- {name:'Keep them on the line',effect:'They stay and fight. Standing falls 8',run(s){stand(s,-8);return'The line stays strong. Inchon will have to wait.'}}]}};
+ {name:'Pull them out for the landing',effect:'You lose your best American unit now. The Marines land half again as strong',run(s){const u=marines(s);s.landing.extra=3;delete s.units[u.id];return u.name+' boards ship. Hold without them.'}},
+ {name:'Keep them on the line',effect:'They stay and fight. The Marines land without them',run(){return'The line stays strong. The landing goes in with fewer men.'}}]},
+seoul:{turn:7,title:'Announce that Seoul is free?',text:'It is almost three months since the invasion. Your staff has a victory announcement ready. The enemy is still in the city.',
+ when:s=>!!(s.landing&&s.landing.done==='ashore'&&s.owner.seoul==='KP'),real:'MacArthur\'s headquarters announced on September 26 that Seoul was free again. Street fighting went on for about two more days.',
+ choices:[
+ {name:'Announce it now',effect:'Standing rises 8 now. Hold Seoul when this turn ends and it rises 6 more. If not, it falls 14',run(s){stand(s,8);s.promise=true;return'The headlines are printed. Now make them true.'}},
+ {name:'Wait until it is true',effect:'Nothing changes',run(){return'The announcement stays in the drawer.'}}]}};
 if(typeof module!=='undefined')module.exports=D;else g.DECISIONS=D})(this);
