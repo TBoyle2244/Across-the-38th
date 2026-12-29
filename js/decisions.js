@@ -49,8 +49,8 @@ warning:{turn:8,title:'China sends a warning',text:'China has told the Indian am
 wake:{turn:8,title:'The President asks about China',text:'Truman has flown to Wake Island to meet you. He asks one thing: will the Chinese come in?',
  real:'On October 15 MacArthur told Truman there was very little chance of it. Chinese troops began crossing the Yalu four days later.',
  choices:[
- {name:'"Very little chance"',effect:'Standing rises 8 now',run(s){stand(s,8);s.wake=true;return'The President goes home happy. He will remember what you said.'}},
- {name:'"I cannot be sure"',effect:'Tension falls 1. Washington grows more careful',run(s){tense(s,-1);return'It is not what he hoped to hear, but he thanks you for it.'}}]},
+ {name:'"Very little chance"',effect:'Standing rises 8 now. If China comes into the war later, standing falls 15',run(s){stand(s,8);s.wake=true;return'The President goes home happy. He will remember what you said.'}},
+ {name:'"I cannot be sure"',effect:'Tension falls 1. If China comes into the war later, standing rises 5',run(s){tense(s,-1);return'It is not what he hoped to hear, but he thanks you for it.'}}]},
 yalu:{turn:9,title:'All the way to the Yalu?',text:'Your orders say only South Korean troops may go near the Chinese border. Your commanders want that limit gone.',
  when:s=>!!s.cross&&s.limit==='normal',real:'MacArthur dropped the limit on October 24 without asking. The Joint Chiefs questioned it, then let it stand.',
  choices:[
