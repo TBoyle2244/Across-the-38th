@@ -27,4 +27,4 @@
 - [x] Balance run: `node tools/simulate.cjs 1000`
 
 ## Later plans
-3 landings (done in 0.4) and air (0.3), winter still to do; 4 Washington; 5 China and intelligence; 6 truce talks and verdicts.
+3 landings (done in 0.4) and air (0.3), winter still to do; 4 Washington, crossing the 38th and tension (done in 0.5); 5 China and intelligence; 6 truce talks and verdicts.

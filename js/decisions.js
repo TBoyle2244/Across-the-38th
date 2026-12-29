@@ -3,6 +3,7 @@
 const units=(s,side)=>Object.values(s.units).filter(u=>u.side===side);
 const lose=(s,u,n)=>{const l=Math.min(u.str-1,n);if(l>0){u.str-=l;s.lost[u.side]+=l}};
 const stand=(s,n)=>{s.standing=Math.max(0,Math.min(100,s.standing+n))};
+const tense=(s,n)=>{s.tension=Math.max(0,Math.min(10,s.tension+n))};
 const marines=(s)=>s.units.um||units(s,'UN').filter(u=>u.nat==='US').sort((a,b)=>b.str*b.q-a.str*a.q)[0];
 const D={
 han:{turn:1,title:'The Han River bridges',text:'Seoul is about to fall. The South Koreans want to blow the bridges south of the city, but thousands of their own soldiers are still on the wrong side.',
@@ -28,7 +29,7 @@ stand:{turn:4,title:'Stand or die?',text:'Your army has been falling back for a 
 formosa:{turn:5,title:'A letter for the newspapers',text:'You have written a message saying America must defend Formosa. It goes against the President\'s policy. It would also play very well at home.',
  real:'MacArthur sent it to a veterans\' group in August 1950. Truman was furious and ordered him to withdraw it. It was a step toward his firing.',
  choices:[
- {name:'Send it',effect:'Public support brings 6 supply. Standing falls 18',run(s){stand(s,-18);s.sp.UN=Math.min(24,s.sp.UN+6);return'The papers love it. The President does not.'}},
+ {name:'Send it',effect:'Public support brings 6 supply. Standing falls 18 and tension rises 1',run(s){stand(s,-18);tense(s,1);s.sp.UN=Math.min(24,s.sp.UN+6);return'The papers love it. The President does not.'}},
  {name:'Tear it up',effect:'Standing rises 5',run(s){stand(s,5);return'Nobody outside this room will ever know.'}}]},
 inchon:{turn:6,title:'Give up your best troops?',text:'Your staff wants to pull your best American troops off the line to join the landing. The defenders say they can\'t spare them.',
  when:s=>!!(s.landing&&!s.landing.done&&marines(s)),real:'MacArthur pulled the Marine brigade out in early September. It rejoined the 1st Marine Division and landed at Inchon on September 15.',
@@ -39,5 +40,20 @@ seoul:{turn:7,title:'Announce that Seoul is free?',text:'It is almost three mont
  when:s=>!!(s.landing&&s.landing.done==='ashore'&&s.owner.seoul==='KP'),real:'MacArthur\'s headquarters announced on September 26 that Seoul was free again. Street fighting went on for about two more days.',
  choices:[
  {name:'Announce it now',effect:'Standing rises 8 now. Hold Seoul when this turn ends and it rises 6 more. If not, it falls 14',run(s){stand(s,8);s.promise=true;return'The headlines are printed. Now make them true.'}},
- {name:'Wait until it is true',effect:'Nothing changes',run(){return'The announcement stays in the drawer.'}}]}};
+ {name:'Wait until it is true',effect:'Nothing changes',run(){return'The announcement stays in the drawer.'}}]},
+warning:{turn:8,title:'China sends a warning',text:'China has told the Indian ambassador that it will enter the war if American troops cross the 38th parallel. Washington is not sure it is serious.',
+ real:'Premier Zhou Enlai gave the warning on October 3, 1950. Washington mostly took it for a bluff. American troops crossed in force on October 9.',
+ choices:[
+ {name:'Promise to stay off the border',effect:'Tension falls 1 and standing rises 4. If American or British troops reach the border later, standing falls 12 each time',run(s){tense(s,-1);stand(s,4);s.limit='promise';return'Washington passes your promise along. South Korean troops may still go all the way.'}},
+ {name:'Call it a bluff',effect:'Tension rises 1. You keep a free hand',run(s){tense(s,1);return'The warning is filed and forgotten.'}}]},
+wake:{turn:9,title:'The President asks about China',text:'Truman has flown to Wake Island to meet you. He asks one thing: will the Chinese come in?',
+ real:'On October 15 MacArthur told Truman there was very little chance of it. Chinese troops began crossing the Yalu four days later.',
+ choices:[
+ {name:'"Very little chance"',effect:'Standing rises 8 now',run(s){stand(s,8);s.wake=true;return'The President goes home happy. He will remember what you said.'}},
+ {name:'"I cannot be sure"',effect:'Tension falls 1. Washington grows more careful',run(s){tense(s,-1);return'It is not what he hoped to hear, but he thanks you for it.'}}]},
+yalu:{turn:10,title:'All the way to the Yalu?',text:'Your orders say only South Korean troops may go near the Chinese border. Your commanders want that limit gone.',
+ when:s=>!!s.cross&&s.limit==='normal',real:'MacArthur dropped the limit on October 24 without asking. The Joint Chiefs questioned it, then let it stand.',
+ choices:[
+ {name:'Drop the limit',effect:'Reaching the border no longer costs standing. Tension rises 1 now, and still rises 1 for each border area American or British troops reach',run(s){tense(s,1);s.limit='lifted';return'Every division may drive for the river.'}},
+ {name:'Keep the limit',effect:'Standing rises 3',run(s){stand(s,3);return'The South Koreans will lead the way north.'}}]}};
 if(typeof module!=='undefined')module.exports=D;else g.DECISIONS=D})(this);
