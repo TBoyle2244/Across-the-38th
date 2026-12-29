@@ -21,7 +21,7 @@ more:{turn:3,title:'Ask Washington for more?',text:'The US 2nd Division is due i
  choices:[
  {name:'Demand it now',effect:'2nd Division lands this turn. Standing falls 10',run(s,R){stand(s,-10);return R.land(s,'u2')?'The 2nd Division is ashore. Washington is not pleased.':'Every port is full or lost. The division waits offshore.'}},
  {name:'Wait your turn',effect:'It comes in August as planned. Standing rises 5',run(s){stand(s,5);return'Washington likes a patient general.'}}]},
-stand:{turn:4,title:'Stand or die?',text:'Your army has been falling back for a month. General Walker wants to order it to stop, here, with no more retreats.',
+stand:{turn:3,title:'Stand or die?',text:'Your army has been falling back for a month. General Walker wants to order it to stop, here, with no more retreats.',
  real:'On July 29 Walker told his men there would be no more retreating. The press called it his "stand or die" order.',
  choices:[
  {name:'No more retreat',effect:'All front-line areas dig in one level. Every division gets more tired',run(s,R){let n=0;for(const a in R.MAP.areas)if(R.at(s,a,'UN').length&&R.NB[a].some(x=>R.at(s,x[0],'KP').length)&&s.dug[a]<2){s.dug[a]++;n++}for(const u of units(s,'UN'))u.fat=Math.min(4,u.fat+.7);return n+' area'+(n===1?'':'s')+' dug in along the front.'}},
@@ -46,12 +46,12 @@ warning:{turn:8,title:'China sends a warning',text:'China has told the Indian am
  choices:[
  {name:'Promise to stay off the border',effect:'Tension falls 1 and standing rises 4. If American or other UN troops reach the border later, standing falls 12 each time',run(s){tense(s,-1);stand(s,4);s.limit='promise';return'Washington passes your promise along. South Korean troops may still go all the way.'}},
  {name:'Call it a bluff',effect:'Tension rises 1. You keep a free hand',run(s){tense(s,1);return'The warning is filed and forgotten.'}}]},
-wake:{turn:9,title:'The President asks about China',text:'Truman has flown to Wake Island to meet you. He asks one thing: will the Chinese come in?',
+wake:{turn:8,title:'The President asks about China',text:'Truman has flown to Wake Island to meet you. He asks one thing: will the Chinese come in?',
  real:'On October 15 MacArthur told Truman there was very little chance of it. Chinese troops began crossing the Yalu four days later.',
  choices:[
  {name:'"Very little chance"',effect:'Standing rises 8 now',run(s){stand(s,8);s.wake=true;return'The President goes home happy. He will remember what you said.'}},
  {name:'"I cannot be sure"',effect:'Tension falls 1. Washington grows more careful',run(s){tense(s,-1);return'It is not what he hoped to hear, but he thanks you for it.'}}]},
-yalu:{turn:10,title:'All the way to the Yalu?',text:'Your orders say only South Korean troops may go near the Chinese border. Your commanders want that limit gone.',
+yalu:{turn:9,title:'All the way to the Yalu?',text:'Your orders say only South Korean troops may go near the Chinese border. Your commanders want that limit gone.',
  when:s=>!!s.cross&&s.limit==='normal',real:'MacArthur dropped the limit on October 24 without asking. The Joint Chiefs questioned it, then let it stand.',
  choices:[
  {name:'Drop the limit',effect:'Reaching the border no longer costs standing. Tension rises 1 now, and still rises 1 for each border area American or other UN troops reach',run(s){tense(s,1);s.limit='lifted';return'Every division may drive for the river.'}},

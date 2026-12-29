@@ -30,7 +30,7 @@ const shut=(s,side,a)=>side==='UN'&&!s.cross&&NORTH.includes(a);
 const BORDER=['sinuiju','kanggye','hyesanjin','chongjin'];
 // Cables to Washington. need: standing it wants. tension: what saying yes adds. Two a turn.
 const WAR=10,CALM=7,PER=2,DEFY={standing:20,tension:2},EDGE={normal:4,promise:12,lifted:0};
-const CABLES={cross:{need:40,tension:1,from:7},third:{need:50,tension:1,from:8},nationalist:{need:80,tension:2,from:8},bridges:{need:55,tension:2,from:9},atomic:{need:0,tension:0,from:7,cost:10}};
+const CABLES={cross:{need:40,tension:1,from:7},third:{need:50,tension:1,from:9},nationalist:{need:80,tension:2,from:8},bridges:{need:55,tension:2,from:9},atomic:{need:0,tension:0,from:7,cost:10}};
 // Landings. need: standing Washington wants before it says yes. tide: how much of the first wave gets ashore in time.
 const LAND={first:4,force:6,prep:2,wave:.5,surprise:1.25,leak:.4,cost:5,win:12,fail:20,
  beaches:{inchon:{need:45,tide:.85,luck:.32},kunsan:{need:30,tide:1,luck:.22},pohang:{need:20,tide:1,luck:.22},wonsan:{need:40,tide:.85,luck:.28},chinnampo:{need:40,tide:.85,luck:.28}}};
@@ -40,6 +40,8 @@ const late=(list,turn)=>list[Math.min(turn,list.length)-1];
 // Winter, late November to February: slow roads, weak flanks, and cut-off troops freeze.
 const winter=s=>s.turn>=11&&s.turn<=17;
 const COLD={move:.3,flank:.85,cut:.2};
+// What grounds the planes, in words: the summer rains are June to August.
+const sky=s=>winter(s)?'Winter weather':s.turn<=5||s.turn>=24?'Heavy rain':'Bad weather';
 // China. mood is picked in secret at the start. at: the worry that makes it act.
 const CHINA={eager:1.6,historical:5.2,cautious:8.5,supply:10,wave:1.15,waste:1.35,tired:.75,haul:2,wake:15,honest:5};
 // Areas that worry China when UN troops hold them, from a little to a lot.
@@ -372,6 +374,6 @@ function load(txt){try{const s=typeof txt==='string'?JSON.parse(txt):txt;if(!s||
   if(!s.china){ // from before 0.6: the war now runs to June 1951, with China in it
    s.china=newChina(s);s.all=0;if(['better','matched','short','worse'].includes(s.over)&&s.turn<LAST){s.over=null;nextTurn(s)}}
   return s}catch(e){return null}}
-const R={CHINA,DEEP,NEAR,LINE,ALL,COLD,winter,chinaIn,resting,alarm,watch,strike,trails,whole,hunting,armies,PER,BORDER,WAR,CALM,DEFY,EDGE,CABLES,NMATCH,NBETTER,COOL,north,alarms,tense,cables,cable,defy,canStop,stopHere,cableBot,boarding,LAND,NORTH,SOUTH,MATCH,freed,beaches,planLanding,cancelLanding,landingReady,landingForce,landingWhy,landingOdds,launch,landBot,lifeline,shaken,nextTurn,VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen,AIR,AIRMAX,airOptions,fly,airBot,strikeHit};
+const R={CHINA,DEEP,NEAR,LINE,ALL,COLD,winter,sky,chinaIn,resting,alarm,watch,strike,trails,whole,hunting,armies,PER,BORDER,WAR,CALM,DEFY,EDGE,CABLES,NMATCH,NBETTER,COOL,north,alarms,tense,cables,cable,defy,canStop,stopHere,cableBot,boarding,LAND,NORTH,SOUTH,MATCH,freed,beaches,planLanding,cancelLanding,landingReady,landingForce,landingWhy,landingOdds,launch,landBot,lifeline,shaken,nextTurn,VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen,AIR,AIRMAX,airOptions,fly,airBot,strikeHit};
 if(node)module.exports=R;else g.Rules=R;
 })(this);
