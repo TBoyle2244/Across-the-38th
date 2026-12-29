@@ -3,7 +3,7 @@
 const units=(s,side)=>Object.values(s.units).filter(u=>u.side===side);
 const lose=(s,u,n)=>{const l=Math.min(u.str-1,n);if(l>0){u.str-=l;s.lost[u.side]+=l}};
 const stand=(s,n)=>{s.standing=Math.max(0,Math.min(100,s.standing+n))};
-const tense=(s,n)=>{s.tension=Math.max(0,Math.min(10,s.tension+n))};
+const tense=(s,n)=>{s.tension=Math.max(0,Math.min(10,s.tension+n));if(n>0)s.calm=0};
 const marines=(s)=>s.units.um||units(s,'UN').filter(u=>u.nat==='US').sort((a,b)=>b.str*b.q-a.str*a.q)[0];
 const D={
 han:{turn:1,title:'The Han River bridges',text:'Seoul is about to fall. The South Koreans want to blow the bridges south of the city, but thousands of their own soldiers are still on the wrong side.',
@@ -44,7 +44,7 @@ seoul:{turn:7,title:'Announce that Seoul is free?',text:'It is almost three mont
 warning:{turn:8,title:'China sends a warning',text:'China has told the Indian ambassador that it will enter the war if American troops cross the 38th parallel. Washington is not sure it is serious.',
  real:'Premier Zhou Enlai gave the warning on October 3, 1950. Washington mostly took it for a bluff. American troops crossed in force on October 9.',
  choices:[
- {name:'Promise to stay off the border',effect:'Tension falls 1 and standing rises 4. If American or British troops reach the border later, standing falls 12 each time',run(s){tense(s,-1);stand(s,4);s.limit='promise';return'Washington passes your promise along. South Korean troops may still go all the way.'}},
+ {name:'Promise to stay off the border',effect:'Tension falls 1 and standing rises 4. If American or other UN troops reach the border later, standing falls 12 each time',run(s){tense(s,-1);stand(s,4);s.limit='promise';return'Washington passes your promise along. South Korean troops may still go all the way.'}},
  {name:'Call it a bluff',effect:'Tension rises 1. You keep a free hand',run(s){tense(s,1);return'The warning is filed and forgotten.'}}]},
 wake:{turn:9,title:'The President asks about China',text:'Truman has flown to Wake Island to meet you. He asks one thing: will the Chinese come in?',
  real:'On October 15 MacArthur told Truman there was very little chance of it. Chinese troops began crossing the Yalu four days later.',
@@ -54,6 +54,21 @@ wake:{turn:9,title:'The President asks about China',text:'Truman has flown to Wa
 yalu:{turn:10,title:'All the way to the Yalu?',text:'Your orders say only South Korean troops may go near the Chinese border. Your commanders want that limit gone.',
  when:s=>!!s.cross&&s.limit==='normal',real:'MacArthur dropped the limit on October 24 without asking. The Joint Chiefs questioned it, then let it stand.',
  choices:[
- {name:'Drop the limit',effect:'Reaching the border no longer costs standing. Tension rises 1 now, and still rises 1 for each border area American or British troops reach',run(s){tense(s,1);s.limit='lifted';return'Every division may drive for the river.'}},
- {name:'Keep the limit',effect:'Standing rises 3',run(s){stand(s,3);return'The South Koreans will lead the way north.'}}]}};
+ {name:'Drop the limit',effect:'Reaching the border no longer costs standing. Tension rises 1 now, and still rises 1 for each border area American or other UN troops reach',run(s){tense(s,1);s.limit='lifted';return'Every division may drive for the river.'}},
+ {name:'Keep the limit',effect:'Standing rises 3',run(s){stand(s,3);return'The South Koreans will lead the way north.'}}]},
+ridgway:{turn:13,title:'A new man for the Eighth Army',text:'General Walker has died in a jeep accident. Matthew Ridgway is flying in to take over. He wants to run the ground war his own way.',
+ when:s=>!!(s.china&&s.china.state==='in'),real:'Walker died on December 23, 1950. MacArthur told Ridgway, "The Eighth Army is yours." Within weeks it had stopped running and begun to push back.',
+ choices:[
+ {name:'"The army is yours"',effect:'Every division recovers from fatigue. Standing falls 4, as the credit goes to him',run(s){stand(s,-4);for(const u of units(s,'UN'))u.fat=Math.max(0,u.fat-2);return'Ridgway tours the front with a grenade on his chest. The men start to believe again.'}},
+ {name:'Keep him on a short lead',effect:'You gain 6 supply for your own plans',run(s){s.sp.UN=Math.min(24,s.sp.UN+6);return'Ridgway salutes, and waits for orders from Tokyo.'}}]},
+widen:{turn:14,title:'Carry the war to China?',text:'You want to blockade the Chinese coast and bomb its cities. Washington wants a limited war.',
+ when:s=>!!(s.china&&s.china.state==='in'),real:'MacArthur asked for this on December 30, 1950. The Joint Chiefs turned him down.',
+ choices:[
+ {name:'Demand it',effect:'Supporters at home send 8 supply. Standing falls 12 and tension rises 2',run(s){stand(s,-12);tense(s,2);s.sp.UN=Math.min(24,s.sp.UN+8);return'The answer is no, but half the newspapers are on your side.'}},
+ {name:'Accept a limited war',effect:'Standing rises 6',run(s){stand(s,6);return'You will fight in Korea, and only there.'}}]},
+letter:{turn:20,title:'A letter to Congress',text:'A Republican leader has asked what you think of the President\'s policy. Your answer would be read aloud in the House.',
+ real:'MacArthur wrote that there was "no substitute for victory." Joseph Martin read the letter out on April 5, 1951. Truman relieved MacArthur on April 11.',
+ choices:[
+ {name:'Say what you think',effect:'Supporters at home send 8 supply. Standing falls 30',run(s){stand(s,-30);s.sp.UN=Math.min(24,s.sp.UN+8);return'The letter is on every front page.'}},
+ {name:'Decline politely',effect:'Standing rises 5',run(s){stand(s,5);return'The congressman is disappointed. The President is not.'}}]}};
 if(typeof module!=='undefined')module.exports=D;else g.DECISIONS=D})(this);
