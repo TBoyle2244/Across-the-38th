@@ -45,6 +45,16 @@ export const FX = {
   battle: (k, t, size = 0.5) => { const n = 3 + Math.round(size * 4); k.slide(t, 1500, 420, 0.5, 0.1, 'sine', true); for (let i = 0; i < n; i++) shell(k, t + 0.5 + i * (1.9 / n) + Math.random() * 0.12, 0.45 + Math.random() * 0.25);
     for (let i = 0; i < 3 + size * 4; i++) burst(k, t + 0.6 + Math.random() * 1.6, 4 + Math.floor(Math.random() * 4), 0.1 + Math.random() * 0.06); return 3; },
   landing: (k, t) => { k.noise(t, 1.6, 0.28, 400, 'lowpass', { f2: 1400, a: 0.8 }); FX.battle(k, t + 0.9, 0.8); return 4; },
+  // A landing nobody opposes: surf and boat engines only
+  ashore: (k, t) => { k.noise(t, 1.6, 0.28, 400, 'lowpass', { f2: 1400, a: 0.8 }); for (const f of [62, 93, 124]) k.slide(t + 0.3, f, f * 1.12, 1.8, 0.09, 'sawtooth'); return 2.2; },
+  // Two shell blasts a long way off
+  blast: (k, t) => { shell(k, t, 0.4); shell(k, t + 0.6, 0.32); return 1.3; },
+  barrage: (k, t) => { for (let i = 0; i < 7; i++) shell(k, t + i * 0.27 + Math.random() * 0.08, 0.3 + Math.random() * 0.12); return 2.5; },
+  probe: (k, t) => { burst(k, t, 3, 0.07); burst(k, t + 0.45, 2, 0.05); burst(k, t + 0.7, 4, 0.06); },
+  // Returns no length, so the music does not dip for it. Size 1 opens a briefing, 0 is a faint gust.
+  wind: (k, t, size = 1) => { const v = 0.035 + size * 0.03; k.noise(t, 4.6, v, 320, 'bandpass', { f2: 720, a: 2.2, q: 1.4 }); k.noise(t + 0.9, 3.6, v * 0.5, 950, 'bandpass', { f2: 480, a: 1.6, q: 3 }); },
+  // Faint static and a few Morse beeps
+  radio: (k, t) => { k.noise(t, 1.5, 0.035, 2600, 'bandpass', { f2: 1700, a: 0.15, q: 1.2 }); [0.09, 0.09, 0.24, 0.09, 0.24].reduce((at, d) => { k.slide(at, 820, 815, d, 0.07); return at + d + 0.07; }, t + 0.2); return 1.5; },
   cable: (k, t) => { teletype(k, t, 12); return 1.1; },
   bugles: (k, t) => { [['a4', 0.22], ['d5', 0.22], ['a4', 0.22], ['e5', 0.9]].reduce((at, [n, d]) => { k.note('bugle', n, at, d, 0.24); return at + d; }, t); [['a4', 0.22], ['d5', 0.8]].reduce((at, [n, d]) => { k.note('bugle', n, at, d, 0.12); return at + d; }, t + 0.8); k.play.boom(t + 1.6, 0, 0, 0.6); return 2.2; },
   alarm: (k, t) => { for (const d of [0, 0.75]) { k.slide(t + d, 380, 780, 0.7, 0.14, 'sawtooth', true); } return 1.6; },

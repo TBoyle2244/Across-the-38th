@@ -21,5 +21,14 @@ test('every sound the game asks for exists', () => {
   const src = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const asked = [...src.matchAll(/(?:sfx|later)\('([a-z]+)'/g)].map(m => m[1]);
   assert.ok(asked.length > 4); for (const n of asked) assert.ok(FX[n], n);
-  for (const m of src.matchAll(/(?:sfx|later)\([^']*\?\s*'([a-z]+)'\s*:\s*'([a-z]+)'/g)) { assert.ok(FX[m[1]], m[1]); assert.ok(FX[m[2]], m[2]); }
+  // Names chosen by a ? : expression, even when the condition has quotes in it
+  const either = [...src.matchAll(/(?:sfx|later)\([^;?]*\?\s*'([a-z]+)'\s*:\s*'([a-z]+)'/g)].flatMap(m => [m[1], m[2]]);
+  for (const n of ['ashore', 'landing', 'strike', 'plane', 'pick', 'tap', 'good', 'bad', 'medal']) assert.ok(either.includes(n), `not checked: ${n}`);
+  for (const n of either) assert.ok(FX[n], n);
+  for (const n of ['probe', 'wind', 'radio']) assert.ok(asked.includes(n), `not asked for: ${n}`);
+});
+test('every decision sound exists', () => {
+  const src = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const table = /const CHOICE=\{([^}]*)\}/.exec(src)[1], names = [...table.matchAll(/'([a-z]+)'/g)].map(m => m[1]);
+  assert.equal(names.length, 11); for (const n of names) assert.ok(FX[n], n);
 });
