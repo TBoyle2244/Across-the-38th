@@ -25,7 +25,9 @@ const HIST=['pusan','masan','taegu','pohang'];
 // The North stays closed to your ground troops until Washington lets you cross, or you go without asking.
 const NORTH=['chongjin','hyesanjin','kanggye','sinuiju','unsan','huichon','tokchon','chosin','hungnam','wonsan','anju','pyongyang','chinnampo','sariwon','haeju','chorwon','kumhwa','hwachon','kansong'];
 const SOUTH=Object.keys(MAP.areas).filter(a=>!NORTH.includes(a));
-const shut=(s,side,a)=>side==='UN'&&!s.cross&&NORTH.includes(a);
+const shut=(s,side,a)=>side==='UN'&&!s.cross&&NORTH.includes(a)||barred(s,side,a);
+// After you choose to give up Seoul, your army may not go back in until February.
+const barred=(s,side,a)=>side==='UN'&&a==='seoul'&&s.owner.seoul!=='UN'&&on(s,'gave');
 // Areas on the Chinese and Soviet border. Orders of September 27, 1950 kept all but South Korean troops away from them.
 const BORDER=['sinuiju','kanggye','hyesanjin','chongjin'];
 // Cables to Washington. need: standing it wants. tension: what saying yes adds. Two a turn.
@@ -79,7 +81,10 @@ const noFx=()=>({strike:{},support:{},cover:{},cut:{}});
 // A side roll that never touches the war's own luck, so nothing on screen gives China's mood away.
 const hash=(n,k)=>{let h=Math.imul(n^k*2654435761,1597334677);h=Math.imul(h^h>>>15,2246822519);return((h^h>>>13)>>>0)/4294967296};
 function newChina(s){const x=hash(s.seed,38),y=hash(s.seed,50);const mood=x<.25?'eager':x<.75?'historical':'cautious';return{mood,at:CHINA[mood]*(.92+y*.16),worry:0,state:'out',strike:0,on:0,off:0,since:0,found:false,intel:[],news:''}}
-const LATER=()=>({tension:1,cross:'',limit:'normal',border:{},asked:0,sent:{},china:null,all:0,ashore:false,shook:false,edge:''});
+// Lasting effects of decisions: s.eff holds the last turn each one applies.
+const on=(s,k)=>!!(s.eff&&s.eff[k]>=s.turn);
+const spring=(s,k)=>s.turn>=21&&on(s,k);
+const LATER=()=>({eff:{},tension:1,cross:'',limit:'normal',border:{},asked:0,sent:{},china:null,all:0,ashore:false,shook:false,edge:''});
 function newGame(seed,diff){
  const s={v:VERSION,rng:seed|0,seed:seed|0,diff:DIFF[diff]?diff:'normal',turn:1,units:{},owner:{},stance:{},dug:{},sp:{UN:7,KP:14},seen:{},reports:[],over:null,lost:{UN:0,KP:0},done:{},standing:60,decided:{},air:AIRMAX[0],rain:0,fx:noFx(),landing:null,promise:false,...LATER()};
  s.china=newChina(s);
@@ -129,12 +134,12 @@ function options(s,side,target,ids){
   encircle:from.size<2?'Attack from two different areas':T.port&&side==='KP'?'They can escape by sea':open.length?'Still open: '+open.slice(0,3).join(', '):'',
   armor:!us.some(u=>u.arm)?'Needs a tank unit':T.terrain==='mountain'?'Mountains stop tanks':!roads?'Tanks need a road':'',prep:'',probe:''};
  return Object.keys(TYPES).map(type=>{const units=(type==='probe'?us.slice(-1):us).map(u=>u.id),cost=type==='probe'?0:units.length*TYPES[type].cost;
-  let w=!us.length?'No fresh divisions next to it':why[type]||(cost>s.sp[side]?'Needs '+cost+' supply':'');return{type,ok:!w,why:w,cost,units}})}
+  let w=!us.length?barred(s,side,target)?'Your army may not go back into Seoul before February':'No fresh divisions next to it':why[type]||(cost>s.sp[side]?'Needs '+cost+' supply':'');return{type,ok:!w,why:w,cost,units}})}
 
 // By September the invaders are worn out, and a landing behind them shakes every division still in the South.
 // Once you cross, what is left of it is falling apart, new divisions included.
 const WORN=.88,SHAKEN=.75,BROKEN=.8;
-const nerve=(s,u)=>u.side!=='KP'?1:u.nat==='CCF'?resting(s)?CHINA.tired:1:chinaIn(s)?WORN:(s.cross?BROKEN:1)*(u.fixed||!s.cross&&!SOUTH.includes(u.area)?1:(s.turn>=6?WORN:1)*(shaken(s)?SHAKEN:1));
+const nerve=(s,u)=>u.side!=='KP'?1:u.nat==='CCF'?(resting(s)?CHINA.tired:1)*(on(s,'stretch')?.8:1)*(on(s,'beaten')?.85:1)*(on(s,'momentum')?1.12:1):chinaIn(s)?WORN:(s.cross?BROKEN:1)*(u.fixed||!s.cross&&!SOUTH.includes(u.area)?1:(s.turn>=6?WORN:1)*(shaken(s)?SHAKEN:1));
 const shaken=s=>s.shook;
 function power(s,ids,target,type){const side=s.units[ids[0]].side,sm=supplyMap(s,side);let p=0;
  for(const id of ids){const u=s.units[id];p+=u.str*u.q*nerve(s,u)*(1-.12*u.fat)*supply(s,side,u.area,sm,u.nat)*(u.nat==='CCF'?CHINA.wave:link(u.area,target)==='track'?.85:1)}
@@ -143,10 +148,14 @@ function power(s,ids,target,type){const side=s.units[ids[0]].side,sm=supplyMap(s
  if(type==='flank'&&winter(s))p*=COLD.flank;
  if(type==='armor'&&MAP.areas[target].terrain==='hills')p*=.88;
  if(side==='UN'&&s.fx.support[target])p*=HELP;
+ if(side==='UN'){const up=NORTH.includes(target);p*=(on(s,'bold')?1.15:1)*(up&&on(s,'drive')?1.15:1)*(up&&on(s,'halt')?.8:1)*(on(s,'press')?1.2:1)*(on(s,'dugin')?.85:1)}
  if(s.surprise)p*=1.45;return p}
+// How much more or less your own attacks cost you because of a decision.
+const bleed=(s,side)=>side!=='UN'?1:(on(s,'shells')?.7:1)*(on(s,'press')?1.2:1);
 function guard(s,target,stance,q){const us=at(s,target);if(!us.length)return .1;const side=us[0].side,sm=supplyMap(s,side);
  let p=0;for(const u of us){const sup=supply(s,side,target,sm,u.nat);p+=u.str*(q||u.q)*nerve(s,u)*(1-.1*u.fat)*sup}
  let gr=GROUND[MAP.areas[target].terrain]*(1+.15*s.dug[target]);if(stance==='counter')gr=1+(gr-1)*.5;
+ if(side==='UN')gr*=(NORTH.includes(target)&&spring(s,'exposed')?.9:1)*(spring(s,'braced')?1.15:1)*(on(s,'dugin')?1.15:1);
  return p*gr*{hold:1,delay:.92,counter:1.15,fall:1}[stance]}
 const NEED={hold:1.12,delay:1,counter:1.08},SIG=.2;
 function odds(s,side,target,type,ids){ // chance to take the area, using only what this side can know
@@ -159,7 +168,7 @@ function price(s,side,target,type,ids){
  if(!ids.length)return 0;const e=estimate(s,target,side),real=at(s,target).reduce((t,u)=>t+u.str,0)||1,T=TYPES[type];
  const A=power(s,ids,target,type)*(real/Math.max(.5,e.str));let f=0,n=0;
  for(const k in PRIOR){if(k==='fall')continue;const r=A*T[k]/guard(s,target,k);f+=PRIOR[k]*clamp(type==='probe'?.05/Math.max(.4,r):.13*T.own*Math.pow(1/r,.7)*(k==='counter'?1.3:1)*(k==='delay'?.8:1),.02,.6);n+=PRIOR[k]}
- return ids.reduce((t,i)=>t+s.units[i].str,0)*f/n}
+ return ids.reduce((t,i)=>t+s.units[i].str,0)*f/n*bleed(s,side)}
 
 function hurt(s,u,f){const l=Math.min(u.str,u.str*clamp(f,.02,.6));u.str-=l;s.lost[u.side]+=l;return l}
 function kill(s,u){s.lost[u.side]+=u.str;delete s.units[u.id]}
@@ -180,12 +189,12 @@ function attack(s,side,target,type,ids){
  const before={A:us.reduce((t,u)=>t+u.str,0),D:def.reduce((t,u)=>t+u.str,0)};
  const A=power(s,o.units,target,type)*T[stance]*Math.exp(gauss(s)*SIG),D=guard(s,target,stance)*(side==='KP'&&s.fx.cover[target]?COVER:1),r=A/D;
  const rep={turn:s.turn,side,target,type,stance,from,ids:o.units,names:us.map(u=>u.name),defs:def.map(u=>u.name),outcome:'',gone:0,took:false,push:null,air:!!(side==='UN'?s.fx.support[target]:s.fx.cover[target])};
- us.forEach(u=>{u.acted=true;if(type!=='probe')u.fat=Math.min(MAXFAT,u.fat+1)});
+ us.forEach(u=>{u.acted=true;if(type!=='probe')u.fat=Math.min(MAXFAT,u.fat+(side==='UN'&&on(s,'bold')?1.5:1))});
  if(type==='probe'){us.forEach(u=>hurt(s,u,.05/Math.max(.4,r)));def.forEach(u=>hurt(s,u,.03));rep.outcome='probe'}
  else if(stance==='fall'){us.forEach(u=>hurt(s,u,.03*T.own/T.fall));def.forEach(u=>hurt(s,u,.06*T.fall));rep.outcome='yielded'}
  else{const la=.13*T.own*Math.pow(1/r,.7)*(stance==='counter'?1.3:1)*(stance==='delay'?.8:1),ld=.13*Math.pow(r,.7)*{hold:1,delay:.6,counter:1.3}[stance];
   const win=r>NEED[stance],broke=win&&stance!=='delay'&&r>1.9;
-  us.forEach(u=>hurt(s,u,la*(u.nat==='CCF'?CHINA.waste:1)));def.forEach(u=>{hurt(s,u,ld*(broke?1.6:1));u.fat=Math.min(MAXFAT,u.fat+1)});rep.outcome=broke?'broke':win?'took':'held'}
+  us.forEach(u=>hurt(s,u,la*(u.nat==='CCF'?CHINA.waste:1)*bleed(s,side)));def.forEach(u=>{hurt(s,u,ld*(broke?1.6:1));u.fat=Math.min(MAXFAT,u.fat+1)});rep.outcome=broke?'broke':win?'took':'held'}
  for(const u of [...us,...def])if(s.units[u.id]&&u.str<1){kill(s,u);rep.gone+=u.side!==side?1:0}
  if(rep.outcome!=='held'&&rep.outcome!=='probe'){
   const left=def.filter(u=>s.units[u.id]);rep.gone+=retreat(s,left,target,side);rep.took=true;take(s,target,side,'attack');
@@ -200,7 +209,7 @@ function strikeHit(s,a){return 1.15*(chinaIn(s)&&MIG.includes(a)?.5:1)*SKY[MAP.a
 const hunting=(s,a)=>NORTH.includes(a)&&s.turn>=8&&!!s.china&&!chinaIn(s);
 function airOptions(s,a){const foe=at(s,a,'KP').length,mine=at(s,a,'UN').length,low=s.over?'The war is over':s.air<1?'No missions left this turn':'';
  const why={strike:!foe?'No enemy troops here':(s.fx.strike[a]||0)>=2?'Already hit twice this turn':'',
-  support:!foe?'No enemy troops here':s.fx.support[a]?'Already supported':!eligible(s,'UN',a).length&&!(landingReady(s)&&s.landing.beach===a)?'None of your ready divisions are next to it':'',
+  support:!foe?'No enemy troops here':s.fx.support[a]?'Already supported':barred(s,'UN',a)?'Your army may not go back into Seoul before February':!eligible(s,'UN',a).length&&!(landingReady(s)&&s.landing.beach===a)?'None of your ready divisions are next to it':'',
   cover:!mine?'None of your troops are here':s.fx.cover[a]?'Already covered':'',cut:s.owner[a]!=='KP'?'You hold this area':s.fx.cut[a]?'Already cut':'',
   scout:!foe&&hunting(s,a)?s.china.looked===s.turn+a?'Already searched':'':!foe?'No enemy troops here':s.seen[a]==='UN'+s.turn?'Already scouted':''};
  return(s.owner[a]==='UN'?['cover']:['strike','support','cut','scout']).map(type=>({type,ok:!(low||why[type]),why:why[type]||low}))}
@@ -278,12 +287,12 @@ function launch(s){if(landingWhy(s))return null;const l=s.landing,b=l.beach,def=
  l.done=won?'ashore':'failed';l.turn=s.turn;if(won){s.ashore=true;if(['inchon','kunsan'].includes(b)&&!(owned&&!def.length))s.shook=true}s.standing=clamp(s.standing+(won?LAND.win:-LAND.fail),0,100);
  rep.lossA=lossA;rep.lossD=before-sum();s.reports.push(rep);checkEnd(s);return rep}
 // Decisions waiting this turn, and the act of making one.
-function pending(s){return s.over?[]:Object.keys(DEC).filter(k=>DEC[k].turn===s.turn&&!s.decided[k]&&(!DEC[k].when||DEC[k].when(s)))}
-function decide(s,id,n){const d=DEC[id];if(!pending(s).includes(id)||!d.choices[n])return null;const text=d.choices[n].run(s,R);s.decided[id]=n+1;checkEnd(s);return{text,real:d.real}}
+function pending(s){return s.over?[]:Object.keys(DEC).filter(k=>DEC[k].turn===s.turn&&!s.decided[k]&&(!DEC[k].when||DEC[k].when(s,R)))}
+function decide(s,id,n){const d=DEC[id];if(!pending(s).includes(id)||!d.choices[n])return null;s.eff=s.eff||{};const text=d.choices[n].run(s,R);s.decided[id]=n+1;checkEnd(s);return{text,real:d.real}}
 function checkEnd(s){if(!s.over&&s.standing<=0)s.over='relieved';if(!s.over&&s.owner.pusan==='KP')s.over='defeat';if(!s.over&&s.tension>=WAR)s.over='worldwar';}
 const ALL=3;const whole=s=>freed(s)+north(s)===Object.keys(MAP.areas).length;
 // An empty area with nothing but the other side's ground around it changes hands. Pusan has to be taken by troops.
-function sweep(s,side){for(const a in MAP.areas)if(a!=='pusan'&&s.owner[a]!==side&&!at(s,a).length&&NB[a].every(n=>s.owner[n[0]]===side)){why(s,a,'cut');s.owner[a]=side;s.dug[a]=0;s.stance[a]='hold'}checkEnd(s)}
+function sweep(s,side){for(const a in MAP.areas)if(a!=='pusan'&&s.owner[a]!==side&&!barred(s,side,a)&&!at(s,a).length&&NB[a].every(n=>s.owner[n[0]]===side)){why(s,a,'cut');s.owner[a]=side;s.dug[a]=0;s.stance[a]='hold'}checkEnd(s)}
 // ---------- China ----------
 // How much the UN advance frightens Beijing right now. American and other UN troops count for more than South Koreans.
 function alarm(s){let top=0;for(const u of Object.values(s.units))if(u.side==='UN'&&NORTH.includes(u.area)){const k=BORDER.includes(u.area)?3:NEAR.includes(u.area)?2:DEEP.includes(u.area)?1:0;top=Math.max(top,(u.nat==='ROK'?[1,1.5,3,5]:[2,5,8,11])[k])}
@@ -315,6 +324,32 @@ function reinforce(s){if(!chinaIn(s))return;
  for(const u of armies('first'))if(!s.done[u[0]])place(s,u,trails(s),true);
  const due=Math.max(16,s.china.entered+4)+(s.sent.bridges?2:0);const left=armies('second').filter(u=>!s.done[u[0]]);if(s.turn<due||!left.length)return;
  const spots=BORDER.concat(NEAR).filter(a=>!at(s,a,'UN').length);for(const u of left.slice(0,2))place(s,u,spots,false)}
+// ---------- what decisions set in motion ----------
+const note=(s,t)=>{s.note=s.note?s.note+' '+t:t};
+const front=s=>Object.keys(MAP.areas).filter(a=>at(s,a,'UN').length&&NB[a].some(n=>at(s,n[0],'KP').length));
+function digFront(s){for(const a of front(s))s.dug[a]=Math.min(2,s.dug[a]+1)}
+// Where the Chipyong-ni question is asked: the first of these, from the middle outwards, where you face the Chinese.
+const SIEGE=['wonju','chungju','chunchon','chongju','suwon','andong','uijongbu','taejon'];
+const siegeSite=s=>SIEGE.find(a=>at(s,a,'UN').length&&NB[a].some(n=>at(s,n[0],'KP').some(u=>u.nat==='CCF')));
+// Marches your divisions out to safer ground you hold. Any with no room to go stay put. Returns how many left.
+function fallBack(s,area){let out=0;const threat=a=>NB[a].filter(n=>at(s,n[0],'KP').length).length;
+ for(const u of at(s,area,'UN')){const to=NB[area].map(n=>n[0]).filter(a=>s.owner[a]==='UN'&&at(s,a,'UN').length<STACK).sort((a,b)=>threat(a)-threat(b)||far(a,'pusan')-far(b,'pusan'))[0];if(to){u.area=to;u.acted=true;out++}}
+ if(!at(s,area).length)take(s,area,'KP');return out}
+// Is there an enemy within two road steps?
+const foeClose=(s,a)=>[a,...NB[a].flatMap(([b])=>[b,...NB[b].map(n=>n[0])])].some(x=>at(s,x,'KP').length);
+function falls(s,why,n){const was=s.standing;s.standing=clamp(s.standing+n,0,100);stood(s,was,why)}
+const ENDS={gave:'',stretch:'The Chinese have brought their supplies up. They fight normally again.',shells:'The slow advance behind the guns is over. Shells no longer use extra supply.',bold:'The fast attacks are over. Your attacks are back to normal.',momentum:'The Chinese have lost the push your withdrawal gave them.',drive:'The drive north has lost its edge. Attacks there are normal again.',halt:'The order to stop and wait has ended. Attacks north are normal again.',exposed:'',braced:'',press:'The big push is over.',dugin:'The order to stay on your strong line has ended.'};
+function comeDue(s){const e=s.eff;if(!e)return;
+ if(e.hold){if(s.owner.seoul!=='UN'){delete e.hold;falls(s,'Seoul lost after you chose to hold it',-10);note(s,'You chose to hold Seoul and lost it. Standing falls 10 more.')}else if(s.turn>e.hold){delete e.hold;note(s,'Seoul held through the winter. The risk of your promise has passed.')}}
+ if(e.siege){const a=e.siege,n=MAP.areas[a].name;delete e.siege;if(s.owner[a]==='UN'&&at(s,a,'UN').length){e.beaten=s.turn+1;e.beatenAt=n;falls(s,n+' held while surrounded',5);for(const[x]of NB[a])for(const u of at(s,x,'KP'))if(u.nat==='CCF')hurt(s,u,.15);note(s,n+' held. The Chinese around it are worn down: they lose strength and fight 15% worse for two turns.')}else{falls(s,n+' lost while surrounded',-4);note(s,n+' was lost. Standing falls 4.')}}
+ if(on(s,'shells')){s.sp.UN=Math.max(0,s.sp.UN-3);note(s,'The heavy shelling used 3 supply.')}
+ if(on(s,'press')){s.sp.UN=Math.max(0,s.sp.UN-3);note(s,'The big push used 3 supply.')}
+ if(e.spring){if(s.turn===21){e.held=Object.keys(MAP.areas).filter(a=>s.owner[a]==='UN');note(s,e.spring===1?'Late April. Your drive north has left the army stretched: in the North it defends 10% worse until mid-May.':'Late April. Your army has had time to build its line: it defends 15% better until mid-May.')}
+  else if(s.turn>22){const lost=(e.held||[]).filter(a=>s.owner[a]!=='UN').map(a=>MAP.areas[a].name);delete e.spring;delete e.held;note(s,(lost.length?'Since late April you have lost '+lost.join(', ')+'.':'Since late April you have lost no ground.')+' Your spring choice no longer affects the fighting.')}}
+ if(e.beaten&&s.turn>e.beaten){note(s,'The Chinese have recovered from their losses around '+e.beatenAt+'.');delete e.beaten;delete e.beatenAt}
+ for(const k in ENDS)if(e[k]&&s.turn>e[k]){delete e[k];if(ENDS[k])note(s,ENDS[k])}
+ if(e.bill&&s.turn>=25){if(e.bill===1){for(const a of front(s))for(const u of at(s,a,'UN'))u.fat=Math.min(MAXFAT,u.fat+1.5);note(s,'The long push has worn out your front line divisions.')}else{falls(s,'your strong line saved lives',4);note(s,'Washington sees that your line saved lives. Standing rises 4.')}delete e.bill}
+ checkEnd(s)}
 // Keeps a note of what End turn changed, for the briefing. Ground that changed and changed back is left out.
 function endTurn(s){
  if(s.over)return s;const was={...s.owner},sp=s.sp.UN,turn=s.turn;s.rec={how:{},st:[]};
@@ -331,7 +366,7 @@ function nextTurn(s){s.note='';
  if(s.promise){s.promise=false;const ok=s.owner.seoul==='UN',was=s.standing;s.standing=clamp(s.standing+(ok?6:-14),0,100);stood(s,was,'your Seoul announcement');s.note=ok?'Seoul is yours, as you promised. Standing rises 6.':'You announced that Seoul was free. It is not. Standing falls 14.';checkEnd(s);if(s.over)return s}
  s.all=whole(s)?s.all+1:0;if(s.all>=ALL){s.over='unified';return s}
  s.turn++;s.asked=0;s.edge='';for(const k of['UN','KP'])s.sp[k]=Math.min(20,s.sp[k]+late(INCOME[k],s.turn)+(k==='KP'&&chinaIn(s)?CHINA.supply:0)+(k==='UN'?(s.standing>=70?2:s.standing<40?-2:0):0));
- soothe(s);watch(s);reinforce(s);weather(s);const l=s.landing;if(l&&!l.done&&s.turn>l.ready&&!l.leak&&rnd(s)<LAND.leak){l.leak=true;const g=at(s,l.beach,'KP')[0];if(g){g.str=Math.min(10,g.str+2.5);g.max=Math.max(g.max,g.str)}s.note='Word of the landing has leaked. Expect more troops at '+MAP.areas[l.beach].name+', and no surprise.'}
+ comeDue(s);if(s.over)return s;soothe(s);watch(s);reinforce(s);weather(s);const l=s.landing;if(l&&!l.done&&s.turn>l.ready&&!l.leak&&rnd(s)<LAND.leak){l.leak=true;const g=at(s,l.beach,'KP')[0];if(g){g.str=Math.min(10,g.str+2.5);g.max=Math.max(g.max,g.str)}note(s,'Word of the landing has leaked. Expect more troops at '+MAP.areas[l.beach].name+', and no surprise.')}
  s.news=arrive(s,'UN');freshen(s,'UN');for(const u of Object.values(s.units))if(s.news.some(n=>n.name===u.name))u.acted=false;s.phase='orders';return s}
 
 // ---------- computer players ----------
@@ -383,7 +418,7 @@ function cover(s,home='pusan'){ // stand-in commander for test games
   let b=u.area,bv=val(u.area)+.1;const r=reach(s,u.id);for(const a in r){if(s.owner[a]!=='UN')continue;const v=val(a);if(v>bv){b=a;bv=v}}if(b!==u.area)move(s,u.id,b)}}
 
 function load(txt){try{const s=typeof txt==='string'?JSON.parse(txt):txt;if(!s||s.v!==VERSION||!s.units||!s.owner||typeof s.rng!=='number'||!(s.turn>=1&&s.turn<=LAST))return null;
-  for(const a in MAP.areas)if(!s.owner[a]||!s.stance[a])return null;for(const u of Object.values(s.units))if(!MAP.areas[u.area]||!(u.str>0))return null;if(typeof s.standing!=='number')s.standing=60;s.decided=s.decided||{};s.done=s.done||{};if(!s.fx||typeof s.air!=='number'){s.fx=noFx();s.rain=0;s.air=late(AIRMAX,s.turn)}
+  for(const a in MAP.areas)if(!s.owner[a]||!s.stance[a])return null;for(const u of Object.values(s.units))if(!MAP.areas[u.area]||!(u.str>0))return null;if(typeof s.standing!=='number')s.standing=60;s.decided=s.decided||{};s.eff=s.eff||{};s.done=s.done||{};if(!s.fx||typeof s.air!=='number'){s.fx=noFx();s.rain=0;s.air=late(AIRMAX,s.turn)}
   if(s.landing===undefined){ // from before 0.4: a promised Inchon force is ready, and a war that ended in mid-September goes on
    s.landing=s.inchon&&s.turn>=6?{beach:'inchon',ready:6,leak:false,extra:3,done:''}:null;s.promise=false;if(['better','matched','worse'].includes(s.over)){Object.assign(s,LATER());s.china=newChina(s);s.over=null;nextTurn(s)}}
   if(s.cross===undefined){ // from before 0.5: the war now goes on past October 15
@@ -391,6 +426,6 @@ function load(txt){try{const s=typeof txt==='string'?JSON.parse(txt):txt;if(!s||
   if(!s.china){ // from before 0.6: the war now runs to June 1951, with China in it
    s.china=newChina(s);s.all=0;if(['better','matched','short','worse'].includes(s.over)&&s.turn<LAST){s.over=null;nextTurn(s)}}
   return s}catch(e){return null}}
-const R={CHINA,DEEP,NEAR,LINE,ALL,COLD,winter,sky,chinaIn,resting,alarm,watch,strike,trails,whole,hunting,armies,PER,BORDER,WAR,CALM,DEFY,EDGE,CABLES,NMATCH,NBETTER,COOL,north,alarms,tense,cables,cable,defy,canStop,stopHere,cableBot,boarding,LAND,NORTH,SOUTH,MATCH,freed,beaches,planLanding,cancelLanding,landingReady,landingForce,landingWhy,landingOdds,launch,landBot,lifeline,shaken,nextTurn,VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,price,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen,AIR,AIRMAX,airOptions,fly,airBot,strikeHit};
+const R={barred,foeClose,siegeSite,fallBack,digFront,CHINA,DEEP,NEAR,LINE,ALL,COLD,winter,sky,chinaIn,resting,alarm,watch,strike,trails,whole,hunting,armies,PER,BORDER,WAR,CALM,DEFY,EDGE,CABLES,NMATCH,NBETTER,COOL,north,alarms,tense,cables,cable,defy,canStop,stopHere,cableBot,boarding,LAND,NORTH,SOUTH,MATCH,freed,beaches,planLanding,cancelLanding,landingReady,landingForce,landingWhy,landingOdds,launch,landBot,lifeline,shaken,nextTurn,VERSION,LAST,STACK,TURNS,TYPES,STANCES,DIFF,HIST,NB,GROUND,MAP,newGame,reach,move,dig,setStance,options,eligible,odds,price,estimate,attack,endTurn,supply,supplyMap,at,link,aiPhase,verdict,load,far,land,pending,decide,DEC,freshen,AIR,AIRMAX,airOptions,fly,airBot,strikeHit};
 if(node)module.exports=R;else g.Rules=R;
 })(this);

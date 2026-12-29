@@ -61,6 +61,39 @@ ridgway:{turn:13,title:'A new man for the Eighth Army',text:'General Walker has 
  choices:[
  {name:'"The army is yours"',effect:'Every division recovers from fatigue. Standing falls 4, as the credit goes to him',run(s){stand(s,-4);for(const u of units(s,'UN'))u.fat=Math.max(0,u.fat-2);return'Ridgway tours the front with a grenade on his chest. The men start to believe again.'}},
  {name:'Keep him on a short lead',effect:'You gain 6 supply for your own plans',run(s){s.sp.UN=Math.min(24,s.sp.UN+6);return'Ridgway salutes, and waits for orders from Tokyo.'}}]},
+// Early 1951. Effects that last are kept in s.eff as the last turn they apply; rules.js ends them.
+holdseoul:{turn:14,title:'Hold Seoul or give it up?',text:(s,R)=>R.foeClose(s,'seoul')?'The Chinese are closing on Seoul in bitter cold. Your army can dig in around the city, or give it up and fall back to fight another day.':'China is in the war and winter is here. Your staff asks what Seoul is worth. You can vow to hold the city, or give it up before the Chinese get close.',
+ when:(s,R)=>R.chinaIn(s)&&s.owner.seoul==='UN',real:'Ridgway, who now led the ground war under MacArthur, gave up Seoul. The Chinese entered on January 4, 1951. The line settled roughly along the 37th parallel, where they ran short of supplies.',
+ choices:[
+ {name:'Hold Seoul',effect:'Seoul digs in and standing rises 8. Its divisions tire. Lose Seoul before March and standing falls 10 more',run(s,R){stand(s,8);s.dug.seoul=2;for(const u of R.at(s,'seoul','UN'))u.fat=Math.min(4,u.fat+1.5);s.eff.hold=17;return'The order goes out: Seoul will be held.'}},
+ {name:'Fall back and regroup',effect:'Give up Seoul, with no going back in before February. Standing falls 8. Your army rests, and the Chinese fight 20% worse for three turns',run(s,R){
+  const had=R.at(s,'seoul','UN').length,out=R.fallBack(s,'seoul'),gave=s.owner.seoul!=='UN';if(!gave){stand(s,-8);s.dug.seoul=0}
+  for(const u of units(s,'UN')){u.fat=Math.max(0,u.fat-1.5);u.str=Math.min(u.max,u.str+.5)}s.eff.stretch=16;if(gave)s.eff.gave=15;
+  return(gave?'Seoul is given up. ':'A division had no road out, so Seoul is still held, without its trenches. ')+(out?out+' division'+(out===1?'':'s')+' pulled back.':had?'':'There were no troops in the city to bring out.')}}]},
+thunder:{turn:15,title:'How to go back on the attack',text:'Your army has stopped running. Ridgway wants to attack again. He can creep forward behind a wall of shellfire, or strike fast before the enemy is ready.',
+ when:(s,R)=>R.chinaIn(s),real:'Ridgway began Operation Thunderbolt on January 25, 1951: a careful advance, units side by side, with heavy artillery and air support. Seoul was back in UN hands in mid-March.',
+ choices:[
+ {name:'Slow and tied together',effect:'For four turns you lose 30% fewer men attacking, but the shells cost 3 supply each turn',run(s){s.eff.shells=18;s.sp.UN=Math.max(0,s.sp.UN-3);return'The guns open up. The army moves forward in one line.'}},
+ {name:'Fast and bold',effect:'Your attacks hit 15% harder until March, but each one tires its divisions half as much again',run(s){s.eff.bold=17;return'The columns race ahead.'}}]},
+chipyong:{turn:16,title:'Surrounded: stand or slip away?',
+ text:(s,R)=>`The Chinese are closing around your troops at ${R.MAP.areas[R.siegeSite(s)].name}, as they did at the village of Chipyong-ni. Your men can stand and be supplied from the air, or get out while they can.`,
+ when:(s,R)=>R.chinaIn(s)&&!!R.siegeSite(s),real:'From February 13 to 15, 1951, the US 23rd Infantry Regiment and a French battalion held Chipyong-ni while surrounded, supplied by air. A relief column broke through and the Chinese pulled back.',
+ choices:[
+ {name:'Stand and fight',effect:'The divisions there lose men and cannot move. If they hold this turn, standing rises 5 and the Chinese fight 15% worse for two turns. If not, standing falls 4',run(s,R){const a=R.siegeSite(s);for(const u of R.at(s,a,'UN')){lose(s,u,1);u.acted=true}s.dug[a]=Math.min(2,s.dug[a]+1);s.stance[a]='hold';s.eff.siege=a;return'The ring closes around '+R.MAP.areas[a].name+'. Transport planes start dropping ammunition.'}},
+ {name:'Pull them out',effect:'The men are saved but the ground is given up or left weak, and the Chinese fight 12% better this turn and next',run(s,R){const a=R.siegeSite(s),out=R.fallBack(s,a);s.dug[a]=0;s.eff.momentum=17;return s.owner[a]!=='UN'?'Your men got out of '+R.MAP.areas[a].name+'. The Chinese have it now.':out?out+' division'+(out===1?'':'s')+' got out. '+R.MAP.areas[a].name+' is weakly held.':'There was no way out. They stay, without their trenches.'}}]},
+// With three or more northern areas held, the army is already across, and the words change to match.
+cross38:{turn:19,title:(s,R)=>R.north(s)<3?'Cross the 38th again?':'Drive on, or stop here?',
+ text:(s,R)=>(R.north(s)<3?'Your army is near the parallel once more.':'Your army is already north of the 38th parallel.')+' Washington is preparing a truce offer. You could drive '+(R.north(s)<3?'north':'on')+', and tell the enemy in public to give in, or stop '+(R.north(s)<3?'':'where you are ')+'and wait.',
+ when:(s,R)=>R.chinaIn(s)&&[...R.NORTH,'kaesong','seoul','uijongbu','chunchon','kangnung'].some(a=>R.at(s,a,'UN').length),
+ real:'UN troops crossed again from late March into April. On March 24 MacArthur publicly called on the enemy to give in, which wrecked the truce offer President Truman was preparing.',
+ choices:[
+ {name:'Drive north',effect:'You get 8 supply, and attacks in the North hit 15% harder for two turns. Standing falls 6. From late April your troops in the North defend 10% worse',run(s){stand(s,-6);s.cross=s.cross||'approved';s.sp.UN=Math.min(24,s.sp.UN+8);s.eff.drive=20;s.eff.exposed=22;s.eff.spring=1;return'Your words reach the enemy before Washington\'s offer can. The army is ordered north.'}},
+ {name:'Stop and wait',effect:'Standing rises 6, the front digs in, and you defend 15% better from late April. Attacks in the North are 20% weaker for two turns, and the enemy gains 8 supply',run(s,R){stand(s,6);R.digFront(s);s.sp.KP=Math.min(20,s.sp.KP+8);s.eff.halt=20;s.eff.braced=22;s.eff.spring=2;return'The army builds its line while Washington drafts an offer.'}}]},
+push38:{turn:23,title:'How hard to push before talks?',text:'The Chinese spring attacks are spent and there is talk of a truce. Ground won now may be ground kept. It will also be paid for.',
+ when:(s,R)=>R.chinaIn(s),real:'MacArthur was gone by then: Ridgway commanded in Tokyo and James Van Fleet led the Eighth Army. After the Chinese May offensive failed they counterattacked, Ridgway turned down Van Fleet\'s plan to land on the east coast, and the army stopped a little north of the 38th in June. Talks began on July 10.',
+ choices:[
+ {name:'Push for ground',effect:'Attacks hit 20% harder for two turns, but cost 3 supply a turn and 20% more men. Tension rises 1, and in late June your front is worn out',run(s){tense(s,1);s.sp.UN=Math.max(0,s.sp.UN-3);s.eff.press=24;s.eff.bill=1;return'Every gun and truck goes forward.'}},
+ {name:'Stop on a strong line',effect:'The front digs in and defends 15% better for two turns. Attacks are 15% weaker. Standing rises 4 now and 4 in late June',run(s,R){stand(s,4);R.digFront(s);s.eff.dugin=24;s.eff.bill=2;return'The army picks good ground and starts to dig.'}}]},
 widen:{turn:14,title:'Carry the war to China?',text:'You want to blockade the Chinese coast and bomb its cities. Washington wants a limited war.',
  when:s=>!!(s.china&&s.china.state==='in'),real:'MacArthur asked for this on December 30, 1950. The Joint Chiefs turned him down.',
  choices:[
