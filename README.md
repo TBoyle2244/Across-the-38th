@@ -3,7 +3,7 @@ A Korean War strategy game for phones. You are MacArthur. Version 0.6 covers the
 
 Open `index.html`, or turn on GitHub Pages for this repo. No build step.
 
-- `js/rules.js` rules and computer player, `js/units.js` forces, `js/map.js` generated map, `js/app.js` screens
+- `js/rules.js` rules and computer player, `js/units.js` forces, `js/map.js` generated map, `js/geo.js` how the map looks (relief, rivers, labels), `js/app.js` screens
 - `js/sound/` music and sound effects, all made in code: `kit.js` instruments (shared with Tanner's other games), `sounds.js` this game's tunes and effects
 - `js/decisions.js` the command decisions and their effects
 - Tests: `node --test tests/*.cjs tests/*.mjs`

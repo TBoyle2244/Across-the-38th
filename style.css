@@ -1,4 +1,4 @@
-:root{--sea:#23665f;--un:#1b4b9b;--kp:#a32018;--board:#20241b;--ink:#f3efdc;--dim:#b9b9a0;--line:#454b39;--lift:#30362a;color-scheme:dark}
+:root{--sea:#a6c6cc;--un:#1b4b9b;--kp:#a32018;--board:#20241b;--ink:#f3efdc;--dim:#b9b9a0;--line:#454b39;--lift:#30362a;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -29,8 +29,12 @@ footer{display:flex;gap:8px;padding:8px 12px 10px}footer button{flex:1}
 .big{display:flex;gap:20px;margin:8px 0 12px}.big div{font-size:14px;color:var(--dim)}.big .num{display:block;font-size:34px;color:var(--ink)}
 textarea{width:100%;height:80px;font-size:16px;background:var(--lift);color:var(--ink);border:1px solid var(--line);border-radius:6px}
 .area{stroke:#4b4a35;stroke-width:1;cursor:pointer}.UNa{fill:#dfe0b4}.KPa{fill:#dd9a80}.hl{stroke:#fff;stroke-width:2.5}.sel{stroke:#111;stroke-width:4}
-.lnk{fill:none;pointer-events:none}.rail{stroke:#3a392b;stroke-width:2.2}.road{stroke:#7a6c4a;stroke-width:1.6}.track{stroke:#8f8462;stroke-width:1.1;stroke-dasharray:2 4}
+.lnk{fill:none;pointer-events:none}.rail{stroke:#25241c;stroke-width:1.7}.ties{stroke:#25241c;stroke-width:5;stroke-dasharray:1.2 6}.road{stroke:#93441f;stroke-width:1.8}.track{stroke:#5f5032;stroke-width:1.3;stroke-dasharray:2 4}
+.hlb{fill:none;stroke:#222;stroke-width:4.5;pointer-events:none}
+.bd,.shore,.river,.grid,.frontier{fill:none;stroke-linecap:round;stroke-linejoin:round}.bd{stroke:#4f4128;stroke-width:.9;stroke-opacity:.7}.shore{stroke:#3f6475;stroke-width:1.1}.river{stroke:#2f6f99}.lake{fill:#8fbccc;stroke:#2f6f99}.grid{stroke:#46707f;stroke-width:.5;stroke-opacity:.35}.frontier{stroke:#5b4a3a;stroke-width:1.5;stroke-dasharray:8 3 2 3}
+.water,.range,.sea,.land,.spot,.par{text-anchor:middle;font-family:Georgia,"Times New Roman",serif;paint-order:stroke;stroke-linejoin:round}.water{font-style:italic;font-size:10px;fill:#14517c;stroke:#eef0d8cc;stroke-width:2.5px}.range{font-size:9px;letter-spacing:2px;fill:#4a3013;stroke:#eadfbbaa;stroke-width:2px}.sea{font-style:italic;font-size:14px;letter-spacing:3px;fill:#1d5470}.land{font-size:15px;letter-spacing:5px;fill:#5a4c36}.spot{font-size:8px;fill:#33230f;stroke:#eadfbbcc;stroke-width:2px}.par{font-weight:700;font-size:10px;fill:#17170f;stroke:#f6f0d8;stroke-width:3px}
 .t{pointer-events:none;font:600 12px "Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;text-anchor:middle;fill:#23231a;paint-order:stroke;stroke:#f3efdccc;stroke-width:2.5px;stroke-linejoin:round}
+.t.city{font-size:13px;font-weight:800;text-transform:uppercase}.t.cap{font-size:15px}
 .chip{pointer-events:none}.chip text{font:700 16px "Avenir Next Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;fill:#fff;text-anchor:middle}
 .arrow{fill:none;stroke-width:4;pointer-events:none;opacity:.85}
 #next{margin-left:auto;flex:none;background:var(--ink);color:#1b1e16;font-weight:700;font-size:14px}
